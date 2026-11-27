@@ -287,6 +287,11 @@ async def test_the_whole_setup_on_the_external_route(
     mock_route["ready"].return_value = False
     mock_route["external"].return_value = "https://ha.example/api/webhook/x"
     mock_route["hook"].return_value = "https://ha.example/api/webhook/x"
+    # Startup listens for cloudhook cleanup independently of the entry's route.
+    assert await async_setup_component(hass, DOMAIN, {})
+    mock_route["listen"].assert_called_once()
+    mock_route["listen"].reset_mock()
+
     result = await start(hass, **{CONF_ROUTE: ROUTE_EXTERNAL})
     client = await hass_client_no_auth()
     result = await through_github(hass, client, result)
