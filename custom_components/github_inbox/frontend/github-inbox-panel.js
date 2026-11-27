@@ -2,118 +2,184 @@
 // github_inbox/subscribe and redraws from each snapshot. Bodies arrive already
 // sanitised by the integration; everything else is escaped here.
 
-const STYLE = `
-:host{display:block;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.wrap{--bg:#0d0d0d;--card:#1a1a19;--line:#2c2c2a;--track:#222220;--text:#f0efec;--muted:#c3c2b7;--faint:#898781;
---s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--s6:#008300;--good:#0ca30c;--warn:#fab219;--crit:#d03b3b;
---code:#111110;--hover:#262624;color-scheme:dark;background:var(--bg);color:var(--text);min-height:100%;box-sizing:border-box;
-padding:24px;font:14px/1.45 var(--paper-font-body1_-_font-family,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif)}
-.wrap[data-theme=light]{--bg:#f9f9f7;--card:#fcfcfb;--line:#e1e0d9;--track:#f0efec;--text:#0b0b0b;--muted:#52514e;--faint:#898781;
---s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#e87ba4;--s6:#008300;--code:#f4f4f1;--hover:#f0efec;color-scheme:light}
-*{box-sizing:border-box}main{max-width:80rem;margin:0 auto}
-button{font:inherit;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer}
-button:hover{border-color:var(--s1)}button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--s1);outline-offset:2px}
-select,input{font:inherit;color:var(--text);background:var(--track);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
-input[type=search]{flex:1;min-width:10rem}
-.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}.top h1{font-size:1.9rem;margin:1px 0 0;font-weight:700;letter-spacing:-.035em;line-height:1.15}
-.brand{display:flex;align-items:center;gap:12px}.brand svg{flex:none}.eyebrow{display:block;color:var(--faint);font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;font-weight:700}.lede{margin:4px 0 0;color:var(--muted);font-size:.88rem}
-.statusline{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:16px}.statusline>strong{font-size:.85rem}.status{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.85rem}
-.actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.tiles{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
-.tiles>.tile{grid-column:span 3}.tiles>.tile:nth-child(n+5){grid-column:span 4}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;gap:12px;align-items:center;min-width:0;text-align:left;width:100%}
-.tile .k{color:var(--faint);font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.tile .v{font-size:1.9rem;font-weight:700;letter-spacing:-.04em;line-height:1.15;font-variant-numeric:tabular-nums}.tile .sub{color:var(--muted);font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile .txt{min-width:0;flex:1}.tile .ico{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--track)}
-.tile[data-act]{cursor:pointer}.tile[data-act]:hover{border-color:var(--s1);background:var(--hover)}.tile[aria-pressed=true]{border-color:var(--s1);box-shadow:inset 3px 0 0 var(--s1)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(21rem,1fr));gap:12px;margin-top:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}.card.wide{grid-column:1/-1;margin-top:16px}
-.card h2{font-size:1rem;margin:0 0 10px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.card h2 small{color:var(--muted);font-weight:400;font-size:.8rem}
-.muted{color:var(--muted)}.small{font-size:.82rem}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;background:var(--faint)}
-.chip{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:10px;background:var(--track);font-size:.78rem;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:.8rem;color:var(--muted)}.legend span{display:inline-flex;align-items:center;gap:6px}.legend b{color:var(--text);font-weight:600}
-.sw{display:inline-block;width:10px;height:10px;border-radius:3px}
-.hatch{background:repeating-linear-gradient(135deg,var(--s2) 0 2px,transparent 2px 5px)!important;box-shadow:inset 0 0 0 1px var(--s2)}
-.bars{display:grid;gap:7px}.brow{display:grid;grid-template-columns:minmax(6rem,11rem) 1fr 2rem;gap:10px;align-items:center;font-size:.84rem;cursor:pointer;border-radius:6px;padding:1px 4px;margin:0 -4px}
-.brow:hover{background:var(--hover)}.brow.on{background:var(--hover);box-shadow:inset 3px 0 0 var(--s1)}
-.brow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brow .t{text-align:right;color:var(--muted)}
-.track{height:12px}.stack{display:flex;gap:2px;height:100%;border-radius:4px;overflow:hidden}.stack>i{display:block;height:100%;min-width:3px}
+const LAYOUT = `
+:host{display:block;height:100%}
+.inbox{position:relative;isolation:isolate;height:100%;min-height:0;overflow:hidden;background-attachment:scroll}
+.inbox-background{position:absolute;inset:0;contain:paint;pointer-events:none}
+.inbox-scroll{position:relative;height:100%;overflow:auto}
+.wrap{max-width:80rem}
+.top{margin-bottom:var(--sp-4)}
+.top h1{margin:0}
+.lede{margin:var(--sp-1) 0 0;color:var(--dim)}
+.actions{margin-left:auto}
+.statusline{margin-bottom:var(--sp-4)}
+.statusline>h2{margin:0}
+.status{min-width:0}
+.status .pill{white-space:normal;overflow-wrap:anywhere}
+.tiles{grid-template-columns:repeat(12,minmax(0,1fr))}
+.tiles>.tile{grid-column:span 3}
+.tiles>.tile:nth-child(n+5){grid-column:span 4}
+.tile{flex-direction:row;align-items:center;text-align:left}
+button.tile{justify-content:flex-start;font:inherit;color:var(--text);text-transform:none;letter-spacing:normal;white-space:normal}
+button.tile:hover,.tile[aria-pressed=true]{border-color:var(--accent)}
+.tile[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--accent)}
+.tile .txt{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;flex:1}
+.tile-label{font:600 var(--fs-base)/1.25 var(--mono);overflow-wrap:anywhere}
+.tile .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .ico{flex:none;width:36px;height:36px;border-radius:var(--r-md);display:grid;place-items:center;background:var(--track)}
+.inbox-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(21rem,100%),1fr));gap:var(--sp-3);margin-top:var(--sp-3)}
+.wide{margin-top:var(--sp-4)}
+.small{font-size:var(--fs-md)}
+.chart-legend{margin-top:var(--sp-2)}
+.chart-legend span{display:inline-flex;align-items:center;gap:var(--sp-1)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:var(--r-xs)}
+.bars{display:grid;gap:var(--sp-2)}
+.brow{display:grid;grid-template-columns:minmax(6rem,11rem) minmax(0,1fr) 2rem;gap:10px;align-items:center;cursor:pointer;border-radius:var(--r-sm);padding:1px 4px;margin:0 -4px}
+.brow:hover,.brow.on{background:var(--hover)}
+.brow.on{box-shadow:inset 3px 0 0 var(--accent)}
+.brow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .t{text-align:right;color:var(--dim)}
+.brow .bar{height:12px;margin:0}
+.bar-parts{display:flex;gap:2px;height:100%;border-radius:inherit;overflow:hidden}
+.bar-parts>i{display:block;height:100%;min-width:3px}
 .cols{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:16px;border-bottom:1px solid var(--line)}
 .col{flex:1;display:flex;flex-direction:column-reverse;gap:2px;height:100%;position:relative;min-width:0}
-.col>i{display:block;width:100%;min-height:2px}.col>i:last-of-type{border-radius:4px 4px 0 0}
-.col .tot{position:absolute;left:0;right:0;text-align:center;font-size:.72rem;color:var(--muted)}
-.xl{display:flex;gap:6px;margin-top:4px}.xl span{flex:1;text-align:center;font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden}
-.cols.days{gap:3px}.xl.days{gap:3px}
-.split{display:flex;gap:16px;align-items:center}.ring{flex:none}
-.wl{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;flex:1;min-width:0}.wl a{color:var(--text);text-decoration:none;display:flex;gap:8px;align-items:center;font-size:.84rem;cursor:pointer;min-width:0}
-.wl a:hover .tt{text-decoration:underline}.wl .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.seg{display:inline-flex;background:var(--track);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px}
-.seg button{border:0;background:transparent;border-radius:7px;padding:4px 10px;color:var(--muted)}.seg button.on{background:var(--card);color:var(--text);box-shadow:0 0 0 1px var(--line)}
-.seg b{font-weight:600;margin-left:4px;color:var(--text)}
-.item{border-top:1px solid var(--line)}.item:first-child{border-top:0}
-.row{display:grid;grid-template-columns:14px 18px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 6px;cursor:pointer;border-radius:8px}
-.row:hover{background:var(--hover)}.row .gl{padding-top:2px}.caret{transition:transform .15s;padding-top:3px;color:var(--faint)}.item.open .caret{transform:rotate(90deg)}
-.title{font-weight:600;overflow-wrap:anywhere}.title .num{color:var(--muted);font-weight:400}
-.meta{color:var(--muted);font-size:.8rem;display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px;align-items:center}
-.labels{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
-.side{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:.8rem;white-space:nowrap}.side .cm{display:inline-flex;gap:4px;align-items:center}
-.new{color:var(--text)}
-.av{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--track);color:var(--muted);font-size:.62rem;font-weight:700;flex:none;border:1px solid var(--line)}
-.av.bot{border-radius:5px}.av.me{border-color:var(--s1);color:var(--text)}
-.detail{padding:0 6px 12px 48px}.ldg{color:var(--muted);font-size:.85rem;padding:6px 0}
-.box{border:1px solid var(--line);border-radius:10px;margin-top:8px;overflow:hidden}
-.ehead{display:flex;gap:8px;align-items:center;padding:7px 10px;cursor:pointer;font-size:.84rem;background:var(--track);min-width:0}
-.ehead:hover{filter:brightness(1.08)}.ehead .who{font-weight:600;white-space:nowrap}.ehead .what{color:var(--muted);white-space:nowrap}
-.ehead .pv{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}.ehead .when{color:var(--muted);white-space:nowrap;margin-left:auto}
-.entry.open .pv{visibility:hidden}.ebody{display:none;padding:2px 14px 10px}.entry.open .ebody,.desc .ebody{display:block}
-.dactions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.dactions a{color:var(--s1)}
-.md{overflow-wrap:anywhere;line-height:1.55}.md a{color:var(--s1)}.md pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font-size:.82rem}
-.md code{background:var(--code);border-radius:4px;padding:1px 4px;font-size:.86em}.md pre code{background:none;padding:0}
-.md blockquote{margin:6px 0;padding:0 12px;border-left:3px solid var(--line);color:var(--muted)}
-.md table{border-collapse:collapse;display:block;overflow-x:auto}.md td,.md th{border:1px solid var(--line);padding:4px 8px}
-.md h1,.md h2,.md h3,.md h4{font-size:1rem;margin:10px 0 4px}.md p{margin:6px 0}.md ul,.md ol{padding-left:22px;margin:6px 0}
-.md hr{border:0;border-top:1px solid var(--line)}.md details{margin:6px 0}.md summary{cursor:pointer;color:var(--muted)}
-.path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;color:var(--muted)}
-.feed{display:grid;gap:2px}.fe{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:.84rem;padding:5px 4px;border-radius:6px;cursor:pointer}
-.fe:hover{background:var(--hover)}.fe .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fe .tx b{font-weight:600}
-.empty{display:grid;place-items:center;text-align:center;padding:36px 12px;color:var(--muted);gap:10px}
-.tip{position:fixed;z-index:10;pointer-events:none;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:.8rem;
-box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:22rem;white-space:pre-line}
-.err{border-color:var(--crit)}
-.ci-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}.ci-tiles .tile{background:var(--track);min-height:86px}
-.ci-row{display:grid;grid-template-columns:6rem minmax(9rem,1fr) minmax(0,2fr) auto;gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}
-.ci-row:first-child{border-top:0}.ci-row .repo-name{font-weight:600;overflow-wrap:anywhere}.ci-workflows{display:flex;gap:5px 12px;flex-wrap:wrap}
-.ci-workflows a,.ci-permission a{color:var(--s1);text-decoration:none}.ci-workflows a:hover,.ci-permission a:hover{text-decoration:underline}
-.ci-pill{display:inline-flex;justify-content:center;border-radius:10px;padding:2px 8px;background:var(--track);font-size:.78rem;white-space:nowrap}
-.ci-pill.failing{color:var(--crit)}.ci-pill.running{color:var(--warn)}.ci-pill.passing{color:var(--good)}
-.ci-permission{border:1px solid var(--warn);border-radius:8px;padding:10px;margin-bottom:12px}
-@media (max-width:640px){.ci-row{grid-template-columns:auto minmax(0,1fr) auto}.ci-workflows{grid-column:2/-1}.ci-tiles{gap:5px}.ci-tiles .tile{padding:8px}.ci-tiles .tile .ico{display:none}}
-@media (max-width:900px){.tiles>.tile{grid-column:span 6}.tiles>.tile:nth-child(n+5){grid-column:span 4}}
-@media (max-width:640px){.wrap{padding:14px}.tiles>.tile,.tiles>.tile:nth-child(n+5){grid-column:span 6}.card{padding:16px}.detail{padding-left:6px}.row{grid-template-columns:12px 18px minmax(0,1fr)}.side{grid-column:3}.brow{grid-template-columns:minmax(5rem,8rem) 1fr 1.6rem}.ci-tiles .tile{padding:10px}.top{align-items:flex-start}}
-@media (max-width:420px){.tiles>.tile:nth-child(n+5){grid-column:span 12}.ci-tiles{grid-template-columns:1fr}.ci-tiles .tile{min-height:0}.actions{margin-left:0}.top h1{font-size:1.6rem}}
+.col>i{display:block;width:100%;min-height:2px}
+.col>i:last-of-type{border-radius:var(--r-xs) var(--r-xs) 0 0}
+.col .tot{position:absolute;left:0;right:0;text-align:center;font-size:var(--fs-sm);color:var(--dim)}
+.xl{display:flex;gap:6px;margin-top:var(--sp-1)}
+.xl span{flex:1;text-align:center;font-size:var(--fs-sm);color:var(--dim);white-space:nowrap;overflow:hidden}
+.cols.days,.xl.days{gap:3px}
+.split{display:flex;gap:var(--sp-4);align-items:center}
+.split .ring{width:68px;height:68px}
+.wl{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;flex:1;min-width:0}
+.wl a{display:flex;gap:var(--sp-2);align-items:center;cursor:pointer;min-width:0}
+.wl .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.toolbar{margin-bottom:var(--sp-2)}
+.toolbar select{width:auto;max-width:100%}
+.toolbar #q{flex:1;min-width:min(10rem,100%)}
+.item{border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item-row{display:grid;grid-template-columns:14px 18px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 6px;cursor:pointer;border-radius:var(--r-md)}
+.item-row:hover{background:var(--hover)}
+.item-row .gl{padding-top:2px}
+.caret{transition:transform .15s;padding-top:3px;color:var(--dim)}
+.item.open .caret{transform:rotate(90deg)}
+.title{font-weight:600;overflow-wrap:anywhere}
+.title .num{font-weight:400}
+.meta{font-size:var(--fs-md);display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px;align-items:center}
+.labels{display:flex;flex-wrap:wrap;gap:var(--sp-1);margin-top:5px}
+.labels .badge{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.badge>.dot{margin-right:var(--sp-1);vertical-align:baseline}
+.side{display:flex;gap:10px;align-items:center;font-size:var(--fs-md);white-space:nowrap}
+.side .cm{display:inline-flex;gap:var(--sp-1);align-items:center}
+.av{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--track);color:var(--dim);font-size:var(--fs-xs);font-weight:700;flex:none;border:1px solid var(--line)}
+.av.bot{border-radius:var(--r-xs)}
+.av.me{border-color:var(--accent);color:var(--text)}
+.detail{padding:0 6px 12px 48px}
+.ldg{color:var(--dim);padding:6px 0}
+.box{border:1px solid var(--line);border-radius:var(--r-md);margin-top:var(--sp-2);overflow:hidden}
+.ehead{display:flex;gap:var(--sp-2);align-items:center;padding:7px 10px;background:var(--track);min-width:0}
+.ehead[data-act]{cursor:pointer}
+.ehead[data-act]:hover{background:var(--hover)}
+.ehead .who{font-weight:600;overflow-wrap:anywhere}
+.ehead .what{color:var(--dim);min-width:0;overflow-wrap:anywhere}
+.ehead .pv{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.ehead .when{color:var(--dim);white-space:nowrap;margin-left:auto}
+.entry.open .pv{visibility:hidden}
+.ebody{display:none;padding:2px 14px 10px}
+.entry.open .ebody,.desc .ebody{display:block}
+.dactions{margin-top:10px}
+.md{overflow-wrap:anywhere;line-height:1.55}
+.md blockquote{margin:6px 0;padding:0 12px;border-left:3px solid var(--line);color:var(--dim)}
+.md table{display:block;overflow-x:auto}
+.md h1,.md h2,.md h3,.md h4{margin:10px 0 4px}
+.md p,.md ul,.md ol,.md details{margin:6px 0}
+.md ul,.md ol{padding-left:22px}
+.md summary{cursor:pointer;color:var(--dim)}
+.feed{display:grid;gap:2px}
+.fe{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 4px;border-radius:var(--r-sm);cursor:pointer}
+.fe:hover{background:var(--hover)}
+.fe .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tip{right:auto;bottom:auto;pointer-events:none;max-width:min(22rem,calc(100% - 16px));white-space:pre-line}
+.ci-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-3);margin-bottom:var(--sp-4)}
+.ci-row{display:grid;grid-template-columns:7rem minmax(9rem,1fr) minmax(0,2fr) auto;gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}
+.ci-row:first-child{border-top:0}
+.ci-row .repo-name{font-weight:600;overflow-wrap:anywhere}
+.ci-row>.badge{justify-self:start;white-space:normal}
+.ci-workflows{display:flex;gap:5px 12px;flex-wrap:wrap;overflow-wrap:anywhere}
+@media (max-width:900px){
+  .tiles>.tile{grid-column:span 6}
+  .tiles>.tile:nth-child(n+5){grid-column:span 4}
+}
+@media (max-width:640px){
+  .ci-row{grid-template-columns:auto minmax(0,1fr) auto}
+  .ci-workflows{grid-column:2/-1}
+  .tiles>.tile,.tiles>.tile:nth-child(n+5){grid-column:span 6}
+  .detail{padding-left:6px}
+  .item-row{grid-template-columns:12px 18px minmax(0,1fr)}
+  .side{grid-column:3}
+  .brow{grid-template-columns:minmax(5rem,8rem) minmax(0,1fr) 1.6rem}
+  .top{align-items:flex-start}
+  .ehead{flex-wrap:wrap}
+  .ehead .pv{flex-basis:100%;order:1}
+  .entry.open .pv{display:none}
+}
+@media (max-width:420px){
+  .tiles>.tile:nth-child(n+5){grid-column:span 12}
+  .ci-tiles{grid-template-columns:1fr}
+  .actions{margin-left:0}
+}
 `;
+
+const layoutSheet = new CSSStyleSheet();
+layoutSheet.replaceSync(LAYOUT);
+let themeSheetPromise;
+
+async function loadTheme() {
+  const moduleUrl = new URL(import.meta.url);
+  const url = new URL("airgap-theme/theme.css", moduleUrl);
+  url.search = moduleUrl.search;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Airgap theme stylesheet returned ${response.status}`);
+  const css = await response.text();
+  // Retarget the document rules to the panel, keeping the fixed grid and scan in its background layer.
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css
+    .replace(/:root\b/g, ".inbox")
+    .replace(/^html(?=\s*\{)/gm, ".inbox-scroll")
+    .replace(/^body::before(?=\s*\{)/gm, ".inbox-background::before")
+    .replace(/^body(?=\s*\{)/gm, ".inbox"));
+  return sheet;
+}
 
 const AGE_LABELS = ["< 1 day", "< 1 week", "< 1 month", "< 3 months", "< 1 year", "older"];
 const ACT = [
-  ["opened", "Opened", "--s3"],
-  ["commented", "Comments", "--s4"],
-  ["reviewed", "Reviews", "--s5"],
-  ["closed", "Closed or merged", "--s6"],
+  ["opened", "Opened", "--teal"],
+  ["commented", "Comments", "--amber"],
+  ["reviewed", "Reviews", "--violet"],
+  ["closed", "Closed or merged", "--blue"],
 ];
 const REVIEW = {
-  approved: ["approved", "--good"],
-  changes_requested: ["requested changes", "--crit"],
+  approved: ["approved", "--ok"],
+  changes_requested: ["requested changes", "--bad"],
   commented: ["reviewed", "--faint"],
   dismissed: ["review dismissed", "--faint"],
 };
 const SYNC = {
-  ok: ["live", "--good"],
-  syncing: ["syncing", "--warn"],
-  pending: ["starting", "--warn"],
-  failed: ["sync failed", "--crit"],
-  lost: ["app uninstalled or suspended", "--crit"],
+  ok: ["live", "ok"],
+  syncing: ["syncing", "warn"],
+  pending: ["starting", "warn"],
+  failed: ["sync failed", "bad"],
+  lost: ["app uninstalled or suspended", "bad"],
+};
+const CI = {
+  failing: ["Failing", "bad"],
+  running: ["Running", "warn"],
+  passing: ["Passing", "ok"],
+  no_ci: ["No CI", "unk"],
+  cancelled: ["Cancelled", "unk"],
+  action_required: ["Action required", "warn"],
 };
 const THEME_KEY = "github-inbox-theme";
 
@@ -169,14 +235,14 @@ const G = {
 
 // The brand mark: an inbox tray with an issue ring and a pull request dropping in.
 const LOGO = `<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-<path d="M4 18 7.5 7.5h17L28 18v7.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" style="fill:var(--track);stroke:var(--muted);stroke-width:1.6;stroke-linejoin:round"/>
-<path d="M4 18h6.5l1.5 3h8l1.5-3H28" style="fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linejoin:round"/>
-<circle cx="12" cy="12.6" r="3.2" style="fill:none;stroke:var(--s1);stroke-width:1.8"/><circle cx="12" cy="12.6" r="1" style="fill:var(--s1)"/>
-<path d="M20 9.2v6.4M20 9.2c0-1 .8-1.6 1.8-1.6" style="fill:none;stroke:var(--s2);stroke-width:1.8;stroke-linecap:round"/></svg>`;
+<path d="M4 18 7.5 7.5h17L28 18v7.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" style="fill:var(--track);stroke:var(--dim);stroke-width:1.6;stroke-linejoin:round"/>
+<path d="M4 18h6.5l1.5 3h8l1.5-3H28" style="fill:none;stroke:var(--dim);stroke-width:1.6;stroke-linejoin:round"/>
+<circle cx="12" cy="12.6" r="3.2" style="fill:none;stroke:var(--cyan);stroke-width:1.8"/><circle cx="12" cy="12.6" r="1" style="fill:var(--cyan)"/>
+<path d="M20 9.2v6.4M20 9.2c0-1 .8-1.6 1.8-1.6" style="fill:none;stroke:var(--amber);stroke-width:1.8;stroke-linecap:round"/></svg>`;
 
 function glyph(item) {
-  if (item.kind === "pr") return item.draft ? G.pr(cv("--faint"), true) : G.pr(cv("--s2"));
-  return G.issue(cv("--s1"));
+  if (item.kind === "pr") return item.draft ? G.pr(cv("--faint"), true) : G.pr(cv("--amber"));
+  return G.issue(cv("--cyan"));
 }
 // Whether a login is one of yours for an item's account; GitHub logins are case-insensitive.
 function isMe(i) {
@@ -190,17 +256,17 @@ function avatar(login, bot, me) {
 }
 function labelChips(labels) {
   return (labels || [])
-    .map((l) => `<span class="chip" data-tip="label ${esc(l.name)}"><span class="dot" style="background:#${esc(l.color)}"></span>${esc(l.name)}</span>`)
+    .map((l) => `<span class="badge unk" data-tip="label ${esc(l.name)}"><span class="dot" style="background:#${esc(l.color)}"></span>${esc(l.name)}</span>`)
     .join("");
 }
-function ring(part, whole, color) {
-  const r = 26, w = 8, c = 2 * Math.PI * r;
+function ring(part, whole) {
+  const r = 26, c = 2 * Math.PI * r;
   const pct = whole > 0 ? part / whole : null;
   const arc = pct === null ? 0 : c * Math.min(1, Math.max(0, pct));
   const text = pct === null ? "-" : `${Math.round(pct * 100)}%`;
-  const arcEl = arc === 0 ? "" : `<circle cx="34" cy="34" r="${r}" style="fill:none;stroke:${color};stroke-width:${w};stroke-linecap:round" stroke-dasharray="${arc.toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 34 34)"/>`;
+  const arcEl = arc === 0 ? "" : `<circle class="arc warn" cx="34" cy="34" r="${r}" stroke-linecap="round" stroke-dasharray="${arc.toFixed(2)} ${c.toFixed(2)}"/>`;
   return `<svg class="ring" width="68" height="68" viewBox="0 0 68 68" role="img" aria-label="${part} of ${whole}">
-<circle cx="34" cy="34" r="${r}" style="fill:none;stroke:var(--track);stroke-width:${w}"/>${arcEl}
+<circle class="track" cx="34" cy="34" r="${r}"/>${arcEl}
 <text x="34" y="38.5" text-anchor="middle" style="fill:var(--text);font-size:13px;font-weight:600">${text}</text></svg>`;
 }
 
@@ -276,24 +342,33 @@ class GitHubInboxPanel extends HTMLElement {
 
   _skeleton() {
     const root = this.shadowRoot;
-    root.innerHTML = `<style>${STYLE}</style>
-<div class="wrap" data-theme="${this._theme}"><main>
-<header class="top"><span id="menu"></span><div class="brand">${LOGO}<div><span class="eyebrow">Repository activity</span><h1>GitHub Inbox</h1><p class="lede">Issues, pull requests and CI across your repositories</p></div></div>
-<div class="actions"><button data-act="sync" data-tip="Read every open item from GitHub again">Sync now</button>
-<button data-act="seen-all">Mark all seen</button><button data-act="theme" id="theme"></button></div></header>
-<div class="statusline" role="status"><strong>Connection and freshness</strong><div class="status" id="status"></div></div>
+    root.adoptedStyleSheets = [layoutSheet];
+    themeSheetPromise ??= loadTheme().catch((error) => {
+      themeSheetPromise = undefined;
+      console.error(error);
+    });
+    themeSheetPromise.then((sheet) => {
+      if (sheet) root.adoptedStyleSheets = [sheet, layoutSheet];
+    });
+    root.innerHTML = `<div class="inbox" data-theme="${this._theme}">
+<div class="inbox-background" aria-hidden="true"><div class="scan"></div></div>
+<div class="inbox-scroll"><main class="wrap">
+<header class="header top"><span id="menu"></span><div class="logo">${LOGO}<div><h1>GitHub Inbox</h1><p class="lede">Issues, pull requests and CI across your repositories</p></div></div>
+<div class="btns actions"><button class="primary" data-act="sync" data-tip="Read every open item from GitHub again">Sync now</button>
+<button data-act="seen-all">Mark all seen</button><button class="ghost" data-act="theme" id="theme"></button></div></header>
+<div class="card row statusline" role="status"><h2><i></i>Connection and freshness</h2><div class="row status" id="status"></div></div>
 <section class="tiles" id="tiles"></section>
-<section class="card wide" id="ci"><h2>GitHub Actions CI</h2><div id="ci-content"></div></section>
-<section class="grid" id="charts"></section>
-<section class="card wide" id="listcard"><h2><span>Open issues and pull requests</span><small id="count"></small></h2>
-<div class="toolbar"><div class="seg" id="seg"></div>
+<section class="card wide" id="ci"><h2><i></i>GitHub Actions CI</h2><div id="ci-content"></div></section>
+<section class="inbox-charts" id="charts"></section>
+<section class="card wide" id="listcard"><h2><i></i><span>Open issues and pull requests</span><small class="r" id="count"></small></h2>
+<div class="row toolbar"><div class="chips" id="seg"></div>
 <select id="repo" aria-label="Repository"></select>
 <input id="q" type="search" placeholder="Filter by title, number, author or label" aria-label="Filter">
 <select id="sort" aria-label="Sort"><option value="updated">Recently updated</option><option value="created">Newest</option><option value="oldest">Oldest</option><option value="repo">Repository</option></select></div>
 <div id="list"></div></section>
 <section class="card wide" id="recent"></section>
-</main><div class="tip" id="tip" hidden></div></div>`;
-    this._wrap = root.querySelector(".wrap");
+</main><div class="toast tip" id="tip" hidden></div></div></div>`;
+    this._surface = root.querySelector(".inbox");
     this._tip = root.getElementById("tip");
     const menu = document.createElement("ha-menu-button");
     menu.style.display = "none";
@@ -380,7 +455,7 @@ class GitHubInboxPanel extends HTMLElement {
   }
 
   _renderTheme() {
-    this._wrap.setAttribute("data-theme", this._theme);
+    this._surface.setAttribute("data-theme", this._theme);
     this.shadowRoot.getElementById("theme").textContent = this._theme === "dark" ? "Light" : "Dark";
   }
 
@@ -388,25 +463,25 @@ class GitHubInboxPanel extends HTMLElement {
     const el = this.shadowRoot.getElementById("status");
     if (!el) return;
     if (this._error) {
-      el.innerHTML = `<span class="chip"><span class="dot" style="background:var(--crit)"></span>${esc(this._error)}</span><span class="muted small">${this._snap ? "Last snapshot retained; data may be stale" : "Inbox unavailable"}</span>`;
+      el.innerHTML = `<span class="pill bad"><span class="dot bad"></span>${esc(this._error)}</span><span class="dim small">${this._snap ? "Last snapshot retained; data may be stale" : "Inbox unavailable"}</span>`;
       return;
     }
     const snap = this._snap;
     if (!snap) {
-      el.innerHTML = `<span class="chip"><span class="dot" style="background:var(--warn)"></span>connecting</span>`;
+      el.innerHTML = `<span class="pill warn"><span class="dot warn"></span>connecting</span>`;
       return;
     }
     el.innerHTML = snap.sync
       .map((s) => {
-        const [word, color] = SYNC[s.state] || [s.state, "--faint"];
+        const [word, tone] = SYNC[s.state] || [s.state, "unk"];
         const tip = [
           `${s.account}: ${word}`,
           s.error ? `error: ${s.error}` : "",
           `last delivery: ${s.last_delivery ? when(s.last_delivery) : "none yet"}`,
           `last sync: ${s.last_sync ? when(s.last_sync) : "none yet"}`,
         ].filter(Boolean).join("\n");
-        return `<span class="chip" data-tip="${esc(tip)}"><span class="dot" style="background:var(${color})"></span>${esc(s.account)} ${esc(word)}</span>
-<span class="chip" data-tip="${esc(tip)}">${G.pulse("var(--muted)")}delivery ${esc(ago(s.last_delivery))}</span>`;
+        return `<span class="pill ${tone}" data-tip="${esc(tip)}">${tone === "ok" ? '<i class="live"></i>' : `<span class="dot ${tone}"></span>`}${esc(s.account)} ${esc(word)}</span>
+<span class="pill unk" data-tip="${esc(tip)}">${G.pulse("var(--dim)")}delivery ${esc(ago(s.last_delivery))}</span>`;
       })
       .join("");
   }
@@ -417,35 +492,35 @@ class GitHubInboxPanel extends HTMLElement {
     if (!snap) {
       const state = this._error ? "Unavailable" : "Connecting";
       el.innerHTML = ["Open issues", "Open pull requests", "Unseen", "Waiting on you"]
-        .map((label) => `<div class="tile"><div class="txt"><div class="k">${label}</div><div class="v">—</div><div class="sub">${state}</div></div></div>`).join("");
+        .map((label) => `<div class="tile stat"><div class="txt"><h3>${label}</h3><div class="v">—</div><div class="l">${state}</div></div></div>`).join("");
       return;
     }
     const t = snap.totals;
     const open = t.issues + t.prs;
     const days = snap.days.slice(-14);
     const max = Math.max(1, ...days.map((d) => d.opened + d.commented + d.reviewed + d.closed));
-    const spark = `<div style="display:flex;align-items:flex-end;gap:2px;height:26px;margin-top:3px">${days
+    const spark = `<span style="display:flex;align-items:flex-end;gap:2px;height:26px;margin-top:3px">${days
       .map((d) => {
         const n = d.opened + d.commented + d.reviewed + d.closed;
-        return `<i data-tip="${esc(d.date)}: ${n}" style="flex:1;height:${Math.max(2, (26 * n) / max)}px;background:${n ? "var(--s4)" : "var(--track)"};border-radius:2px 2px 0 0"></i>`;
+        return `<i class="${n ? "f-warn" : ""}" data-tip="${esc(d.date)}: ${n}" style="flex:1;height:${Math.max(2, (26 * n) / max)}px;${n ? "" : "background:var(--track)"}"></i>`;
       })
-      .join("")}</div>`;
+      .join("")}</span>`;
     const oldest = snap.oldest;
     const tile = (icon, k, v, sub, extra = "", act = "") => {
       const tag = act ? "button" : "div";
-      return `<${tag} class="tile"${act}${act ? ' type="button"' : ""}><div class="ico">${icon}</div><div class="txt"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ""}${extra}</div></${tag}>`;
+      return `<${tag} class="tile stat"${act}${act ? ' type="button"' : ""}><span class="ico">${icon}</span><span class="txt"><strong class="tile-label">${k}</strong><span class="v">${v}</span>${sub ? `<span class="l">${sub}</span>` : ""}${extra}</span></${tag}>`;
     };
     const btn = (act, tip, more = "") => ` data-act="${act}" aria-label="${esc(tip)}" data-tip="${esc(tip)}"${more}`;
     const show = (filter, what) => btn("show", `Show ${what} in the list`, ` data-filter="${filter}" aria-pressed="${this._filter === filter}"`);
     el.innerHTML = [
-      tile(G.issue(cv("--s1")), "Open issues", t.issues, `${esc(snap.by_repo.filter((r) => r.issues).length)} repositories`, "", show("issue", "open issues")),
-      tile(G.pr(cv("--s2")), "Open pull requests", t.prs, t.drafts ? `${t.drafts} draft${t.drafts === 1 ? "" : "s"}` : "no drafts", "", show("pr", "open pull requests")),
-      tile(`<span class="dot" style="width:12px;height:12px;background:var(--warn)"></span>`, "Unseen", t.unseen, `of ${open} open`, "", show("unseen", "unseen items")),
-      tile(G.comment(cv("--s4")), "Waiting on you", t.waiting, "last word from someone else", "", show("waiting", "items waiting on you")),
-      tile(G.repo("var(--muted)"), "Repositories", t.repos, `with open items, of ${t.repos_installed} installed`, "", btn("by-repo", "List every open item by repository")),
-      tile(G.clock("var(--muted)"), "Oldest open", oldest ? span(oldest.created_at) : "-", oldest ? esc(oldest.key.split("/").pop()) : "nothing open", "",
+      tile(G.issue(cv("--cyan")), "Open issues", t.issues, `${esc(snap.by_repo.filter((r) => r.issues).length)} repositories`, "", show("issue", "open issues")),
+      tile(G.pr(cv("--amber")), "Open pull requests", t.prs, t.drafts ? `${t.drafts} draft${t.drafts === 1 ? "" : "s"}` : "no drafts", "", show("pr", "open pull requests")),
+      tile('<span class="dot warn"></span>', "Unseen", t.unseen, `of ${open} open`, "", show("unseen", "unseen items")),
+      tile(G.comment(cv("--amber")), "Waiting on you", t.waiting, "last word from someone else", "", show("waiting", "items waiting on you")),
+      tile(G.repo("var(--dim)"), "Repositories", t.repos, `with open items, of ${t.repos_installed} installed`, "", btn("by-repo", "List every open item by repository")),
+      tile(G.clock("var(--dim)"), "Oldest open", oldest ? span(oldest.created_at) : "-", oldest ? esc(oldest.key.split("/").pop()) : "nothing open", "",
         oldest ? btn("goto", `Open ${oldest.key}`, ` data-key="${esc(oldest.key)}"`) : ""),
-      tile(G.pulse(cv("--s4")), "Activity, 7 days", t.activity_7d, "", spark, btn("recent", "Go to recent activity")),
+      tile(G.pulse(cv("--amber")), "Activity, 7 days", t.activity_7d, "", spark, btn("recent", "Go to recent activity")),
     ].join("");
   }
 
@@ -454,23 +529,26 @@ class GitHubInboxPanel extends HTMLElement {
     const snap = this._snap;
     if (!snap) { el.innerHTML = `<div class="empty">${this._error ? "CI status unavailable" : "Loading CI status"}</div>`; return; }
     const counts = snap.ci_totals || {};
-    const tiles = [["Failing CI", "failing", "--crit"], ["Running", "running", "--warn"], ["Passing", "passing", "--good"]]
-      .map(([label, state, color]) => `<div class="tile"><span class="dot" style="background:var(${color})"></span><div class="txt"><div class="k">${label}</div><div class="v">${Number(counts[state] || 0)}</div></div></div>`).join("");
+    const tiles = ["failing", "running", "passing"]
+      .map((state) => {
+        const [label, tone] = CI[state];
+        return `<div class="tile stat ${tone}"><span class="dot ${tone}"></span><div class="txt"><h3>${state === "failing" ? "Failing CI" : label}</h3><div class="v">${Number(counts[state] || 0)}</div></div></div>`;
+      }).join("");
     const permissions = (snap.ci_permissions || []).map((p) => {
       const settings = githubLink(p.settings_url), installation = githubLink(p.installation_url);
-      return `<div class="ci-permission">${esc(p.account)}: Open the ${settings ? `<a href="${esc(settings)}" target="_blank" rel="noopener noreferrer">GitHub App settings</a>` : "GitHub App settings"} and add Actions read under Repository permissions and tick Workflow run under Subscribe to events. Then open the ${installation ? `<a href="${esc(installation)}" target="_blank" rel="noopener noreferrer">installation</a>` : "installation"} and accept the new permission. Sync GitHub Inbox afterward.</div>`;
+      return `<div class="banner stale"><div>${esc(p.account)}: Open the ${settings ? `<a href="${esc(settings)}" target="_blank" rel="noopener noreferrer">GitHub App settings</a>` : "GitHub App settings"} and add Actions read under Repository permissions and tick Workflow run under Subscribe to events. Then open the ${installation ? `<a href="${esc(installation)}" target="_blank" rel="noopener noreferrer">installation</a>` : "installation"} and accept the new permission. Sync GitHub Inbox afterward.</div></div>`;
     }).join("");
-    const labels = {failing: "Failing", running: "Running", passing: "Passing", no_ci: "No CI", cancelled: "Cancelled", action_required: "Action required"};
     const rows = (snap.ci || []).map((r) => {
+      const [label, tone] = CI[r.state] || [r.state, "unk"];
       const workflows = (r.workflows || []).map((w) => {
         const link = githubLink(w.html_url);
         const word = w.status === "completed" ? w.conclusion : w.status;
         const title = `${w.name} (${String(word || "unknown").replaceAll("_", " ")})`;
         return link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`;
       }).join("");
-      return `<div class="ci-row"><span class="ci-pill ${esc(r.state)}">${esc(labels[r.state] || r.state)}</span><span class="repo-name">${esc(r.repo)}${r.unreadable ? ` <span class="muted small">(unreadable)</span>` : ""}</span><span class="ci-workflows">${workflows || `<span class="muted">No runs</span>`}</span><span class="muted small">${r.newest_at ? esc(ago(r.newest_at)) : "-"}</span></div>`;
+      return `<div class="ci-row"><span class="badge ${tone}">${esc(label)}</span><span class="repo-name">${esc(r.repo)}${r.unreadable ? ` <span class="dim small">(unreadable)</span>` : ""}</span><span class="ci-workflows">${workflows || `<span class="dim">No runs</span>`}</span><span class="dim small">${r.newest_at ? esc(ago(r.newest_at)) : "-"}</span></div>`;
     }).join("");
-    el.innerHTML = `${permissions}<div class="ci-tiles">${tiles}</div>${rows || `<div class="muted small">No installed repositories.</div>`}`;
+    el.innerHTML = `${permissions}<div class="ci-tiles">${tiles}</div>${rows || `<div class="dim small">No installed repositories.</div>`}`;
   }
 
   _markTiles() {
@@ -514,23 +592,23 @@ class GitHubInboxPanel extends HTMLElement {
 
   _chartRepos() {
     const rows = this._snap.by_repo;
-    if (!rows.length) return `<div class="card"><h2>By repository</h2><div class="empty">Nothing open.</div></div>`;
+    if (!rows.length) return `<div class="card"><h2><i></i>By repository</h2><div class="empty">Nothing open.</div></div>`;
     const top = rows.slice(0, 10);
     const max = Math.max(...top.map((r) => r.issues + r.prs + r.drafts));
     const bars = top
       .map((r) => {
         const total = r.issues + r.prs + r.drafts;
         const tip = `${r.repo}\n${r.issues} issues, ${r.prs} pull requests${r.drafts ? `, ${r.drafts} drafts` : ""}${r.unseen ? `\n${r.unseen} unseen` : ""}`;
-        const seg = (n, style, cls = "") => (n ? `<i class="${cls}" style="flex:${n};${style}"></i>` : "");
+        const seg = (n, cls) => n ? `<i class="${cls}" style="flex:${n}"></i>` : "";
         return `<div class="brow${this._repo === r.repo ? " on" : ""}" data-act="repo" data-repo="${esc(r.repo)}" tabindex="0" data-tip="${esc(tip)}">
-<span class="n">${esc(short(r.repo))}</span><div class="track"><div class="stack" style="width:${(100 * total) / max}%">${seg(r.issues, "background:var(--s1)")}${seg(r.prs, "background:var(--s2)")}${seg(r.drafts, "", "hatch")}</div></div>
+<span class="n">${esc(short(r.repo))}</span><div class="bar"><div class="bar-parts" style="width:${(100 * total) / max}%">${seg(r.issues, "f-ok")}${seg(r.prs, "f-warn")}${seg(r.drafts, "f-unk")}</div></div>
 <span class="t">${total}</span></div>`;
       })
       .join("");
-    const more = rows.length > top.length ? `<div class="small muted" style="margin-top:6px">and ${rows.length - top.length} more repositories</div>` : "";
+    const more = rows.length > top.length ? `<div class="small dim" style="margin-top:6px">and ${rows.length - top.length} more repositories</div>` : "";
     const t = this._snap.totals;
-    return `<div class="card"><h2>By repository <small>select one to filter</small></h2><div class="bars">${bars}</div>${more}
-<div class="legend"><span><i class="sw" style="background:var(--s1)"></i>Issues <b>${t.issues}</b></span><span><i class="sw" style="background:var(--s2)"></i>Pull requests <b>${t.prs - t.drafts}</b></span><span><i class="sw hatch"></i>Drafts <b>${t.drafts}</b></span></div></div>`;
+    return `<div class="card"><h2><i></i>By repository <small class="r">select one to filter</small></h2><div class="bars">${bars}</div>${more}
+<div class="legend inline chart-legend"><span><i class="sw f-ok"></i>Issues <b>${t.issues}</b></span><span><i class="sw f-warn"></i>Pull requests <b>${t.prs - t.drafts}</b></span><span><i class="sw f-unk"></i>Drafts <b>${t.drafts}</b></span></div></div>`;
   }
 
   _chartWaiting() {
@@ -539,11 +617,11 @@ class GitHubInboxPanel extends HTMLElement {
     items.sort((a, b) => String(a.last_at).localeCompare(String(b.last_at)));
     const list = items
       .slice(0, 6)
-      .map((i) => `<a data-act="goto" data-key="${esc(i.key)}" tabindex="0">${glyph(i)}<span class="tt">${esc(i.title)}</span><span class="muted small">${esc(ago(i.last_at))}</span></a>`)
+      .map((i) => `<a data-act="goto" data-key="${esc(i.key)}" tabindex="0">${glyph(i)}<span class="tt">${esc(i.title)}</span><span class="dim small">${esc(ago(i.last_at))}</span></a>`)
       .join("");
-    return `<div class="card"><h2>Waiting on you <small>oldest first</small></h2><div class="split">${ring(items.length, open, "var(--s4)")}
-<div class="wl">${list || `<span class="muted small">Every open item has your last word.</span>`}</div></div>
-<div class="legend"><span><i class="sw" style="background:var(--s4)"></i>Last word from someone else <b>${items.length}</b> of ${open}</span></div></div>`;
+    return `<div class="card"><h2><i></i>Waiting on you <small class="r">oldest first</small></h2><div class="split">${ring(items.length, open)}
+<div class="wl">${list || `<span class="dim small">Every open item has your last word.</span>`}</div></div>
+<div class="legend inline chart-legend"><span><i class="dot warn"></i>Last word from someone else <b>${items.length}</b> of ${open}</span></div></div>`;
   }
 
   _chartAges() {
@@ -554,13 +632,13 @@ class GitHubInboxPanel extends HTMLElement {
         const total = a.issues + a.prs;
         const h = (n) => `${(100 * n) / max}%`;
         const tip = `${AGE_LABELS[i]}: ${a.issues} issues, ${a.prs} pull requests`;
-        return `<div class="col" data-tip="${esc(tip)}">${a.issues ? `<i style="height:${h(a.issues)};background:var(--s1)"></i>` : ""}${a.prs ? `<i style="height:${h(a.prs)};background:var(--s2)"></i>` : ""}
+        return `<div class="col" data-tip="${esc(tip)}">${a.issues ? `<i class="f-ok" style="height:${h(a.issues)}"></i>` : ""}${a.prs ? `<i class="f-warn" style="height:${h(a.prs)}"></i>` : ""}
 ${total ? `<span class="tot" style="bottom:calc(${h(total)} + 3px)">${total}</span>` : ""}</div>`;
       })
       .join("");
-    return `<div class="card"><h2>Age of open items <small>since opened</small></h2><div class="cols">${cols}</div>
+    return `<div class="card"><h2><i></i>Age of open items <small class="r">since opened</small></h2><div class="cols">${cols}</div>
 <div class="xl">${AGE_LABELS.map((l) => `<span>${l}</span>`).join("")}</div>
-<div class="legend"><span><i class="sw" style="background:var(--s1)"></i>Issues</span><span><i class="sw" style="background:var(--s2)"></i>Pull requests</span></div></div>`;
+<div class="legend inline chart-legend"><span><i class="sw f-ok"></i>Issues</span><span><i class="sw f-warn"></i>Pull requests</span></div></div>`;
   }
 
   _chartDays() {
@@ -582,8 +660,8 @@ ${total ? `<span class="tot" style="bottom:calc(${h(total)} + 3px)">${total}</sp
         return `<span>${i % 2 === days.length % 2 ? "" : date.toLocaleDateString(undefined, { month: "numeric", day: "numeric" })}</span>`;
       })
       .join("");
-    return `<div class="card"><h2>Activity <small>last 14 days</small></h2><div class="cols days">${cols}</div><div class="xl days">${labels}</div>
-<div class="legend">${ACT.map(([k, label, color]) => `<span><i class="sw" style="background:var(${color})"></i>${label} <b>${sums[k]}</b></span>`).join("")}</div></div>`;
+    return `<div class="card"><h2><i></i>Activity <small class="r">last 14 days</small></h2><div class="cols days">${cols}</div><div class="xl days">${labels}</div>
+<div class="legend inline chart-legend">${ACT.map(([k, label, color]) => `<span><i class="sw" style="background:var(${color})"></i>${label} <b>${sums[k]}</b></span>`).join("")}</div></div>`;
   }
 
   _renderToolbar() {
@@ -599,7 +677,7 @@ ${total ? `<span class="tot" style="bottom:calc(${h(total)} + 3px)">${total}</sp
       ["unseen", "Unseen", t.unseen],
       ["waiting", "Waiting on you", t.waiting],
     ];
-    seg.innerHTML = opts.map(([k, label, n]) => `<button data-act="filter" data-filter="${k}" class="${this._filter === k ? "on" : ""}">${label}<b>${n}</b></button>`).join("");
+    seg.innerHTML = opts.map(([k, label, n]) => `<button data-act="filter" data-filter="${k}" aria-pressed="${this._filter === k}">${label}<b class="n">${n}</b></button>`).join("");
     const repos = [...new Set(snap.items.map((i) => i.repo))].sort();
     if (this._repo && !repos.includes(this._repo)) this._repo = "";
     repoSel.innerHTML = `<option value="">All repositories</option>${repos.map((r) => `<option value="${esc(r)}"${r === this._repo ? " selected" : ""}>${esc(r)}</option>`).join("")}`;
@@ -639,7 +717,7 @@ ${total ? `<span class="tot" style="bottom:calc(${h(total)} + 3px)">${total}</sp
       const none = this._snap.items.length
         ? "Nothing matches the filter."
         : `Nothing open across ${this._snap.totals.repos_installed} repositories.`;
-      el.innerHTML = `<div class="empty">${G.closed("var(--good)")}<div>${none}</div></div>`;
+      el.innerHTML = `<div class="empty block">${G.closed("var(--ok)")}<div>${none}</div></div>`;
       return;
     }
     el.innerHTML = items.map((i) => this._itemHtml(i)).join("");
@@ -651,18 +729,18 @@ ${total ? `<span class="tot" style="bottom:calc(${h(total)} + 3px)">${total}</sp
     const pr = i.pr
       ? `<span data-tip="${esc(`${i.pr.head} into ${i.pr.base}\n${i.pr.changed_files} files changed`)}">+${i.pr.additions} −${i.pr.deletions}</span>`
       : "";
-    const draft = i.draft ? `<span class="chip">draft</span>` : "";
-    const fresh = i.unseen ? `<span class="chip new"><span class="dot" style="background:var(--warn)"></span>new</span>` : "";
+    const draft = i.draft ? '<span class="badge unk">draft</span>' : "";
+    const fresh = i.unseen ? '<span class="badge warn">new</span>' : "";
     const last = i.last
       ? `<span>${avatar(i.last.author, false, mine(i.last.author))} ${esc(i.last.kind === "review" ? (REVIEW[i.last.state] || ["reviewed"])[0] : "commented")} ${esc(ago(i.last.at))}</span>`
       : "";
     return `<div class="item${open ? " open" : ""}" data-key="${esc(i.key)}">
-<div class="row" data-act="toggle" data-key="${esc(i.key)}" tabindex="0" role="button" aria-expanded="${open}">
+<div class="item-row" data-act="toggle" data-key="${esc(i.key)}" tabindex="0" role="button" aria-expanded="${open}">
 <span class="caret">${G.caret()}</span><span class="gl" data-tip="${i.kind === "pr" ? (i.draft ? "draft pull request" : "pull request") : "issue"}">${glyph(i)}</span>
-<div class="main"><div class="title">${esc(i.title)} <span class="num">#${i.number}</span></div>
-<div class="meta"><span>${esc(short(i.repo))}</span><span>${avatar(i.author, i.author_bot, mine(i.author))} ${esc(i.author)} opened ${esc(ago(i.created_at))}</span>${last}${draft}</div>
+<div class="main"><div class="title">${esc(i.title)} <span class="num dim">#${i.number}</span></div>
+<div class="meta dim"><span>${esc(short(i.repo))}</span><span>${avatar(i.author, i.author_bot, mine(i.author))} ${esc(i.author)} opened ${esc(ago(i.created_at))}</span>${last}${draft}</div>
 ${i.labels && i.labels.length ? `<div class="labels">${labelChips(i.labels)}</div>` : ""}</div>
-<div class="side">${fresh}${pr}<span class="cm" data-tip="${i.comments} comments and reviews">${G.comment("var(--muted)")}${i.comments}</span></div></div>
+<div class="side dim">${fresh}${pr}<span class="cm" data-tip="${i.comments} comments and reviews">${G.comment("var(--dim)")}${i.comments}</span></div></div>
 ${open ? `<div class="detail">${this._detailHtml(i, mine)}</div>` : ""}</div>`;
   }
 
@@ -671,31 +749,31 @@ ${open ? `<div class="detail">${this._detailHtml(i, mine)}</div>` : ""}</div>`;
     if (!d) return `<div class="ldg">${this._loading.has(i.key) ? "Loading" : "Not loaded"}</div>`;
     const seenAt = d.seen_at || "";
     const desc = `<div class="box desc"><div class="ehead">${avatar(d.author, d.author_bot, mine(d.author))}<span class="who">${esc(d.author)}</span><span class="what">opened this ${i.kind === "pr" ? "pull request" : "issue"}</span><span class="when" data-tip="${esc(when(d.created_at))}">${esc(ago(d.created_at))}</span></div>
-<div class="ebody md">${d.body_html || `<p class="muted">No description.</p>`}</div></div>`;
+<div class="ebody md">${d.body_html || `<p class="dim">No description.</p>`}</div></div>`;
     const entries = (d.timeline || [])
       .map((e) => {
         const isOpen = this._openEntries.has(e.id);
         const isNew = e.at > seenAt && !mine(e.author);
         let what = "commented";
-        let mark = G.comment("var(--muted)");
+        let mark = G.comment("var(--dim)");
         if (e.kind === "review") {
           const [word, color] = REVIEW[e.state] || ["reviewed", "--faint"];
           what = word;
           mark = `<span class="dot" style="background:var(${color})"></span>`;
         } else if (e.kind === "review_comment") {
-          what = `on <span class="path">${esc(e.path)}${e.line ? `:${e.line}` : ""}</span>`;
-          mark = G.review("var(--muted)");
+          what = `on <span class="mono">${esc(e.path)}${e.line ? `:${e.line}` : ""}</span>`;
+          mark = G.review("var(--dim)");
         }
         return `<div class="box entry${isOpen ? " open" : ""}" data-id="${esc(e.id)}">
 <div class="ehead" data-act="entry" data-key="${esc(i.key)}" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${isOpen}">${mark}${avatar(e.author, e.author_bot, mine(e.author))}<span class="who">${esc(e.author)}</span><span class="what">${e.kind === "review_comment" ? what : esc(what)}</span>
-${isNew ? `<span class="chip new"><span class="dot" style="background:var(--warn)"></span>new</span>` : ""}<span class="pv">${esc(e.preview)}</span><span class="when" data-tip="${esc(when(e.at))}">${esc(ago(e.at))}</span></div>
-<div class="ebody md">${e.body_html || `<p class="muted">No text.</p>`}${e.url ? `<p class="small"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open this on GitHub</a></p>` : ""}</div></div>`;
+${isNew ? '<span class="badge warn">new</span>' : ""}<span class="pv">${esc(e.preview)}</span><span class="when" data-tip="${esc(when(e.at))}">${esc(ago(e.at))}</span></div>
+<div class="ebody md">${e.body_html || `<p class="dim">No text.</p>`}${e.url ? `<p class="small"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open this on GitHub</a></p>` : ""}</div></div>`;
       })
       .join("");
     const n = (d.timeline || []).length;
     return `${desc}${entries || `<div class="ldg">No comments.</div>`}
-<div class="dactions">${n ? `<button data-act="expand" data-key="${esc(i.key)}">Expand all ${n}</button><button data-act="collapse" data-key="${esc(i.key)}">Collapse all</button>` : ""}
-<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer"><button>Open on GitHub</button></a></div>`;
+<div class="btns dactions">${n ? `<button data-act="expand" data-key="${esc(i.key)}">Expand all ${n}</button><button data-act="collapse" data-key="${esc(i.key)}">Collapse all</button>` : ""}
+<a class="btn" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open on GitHub</a></div>`;
   }
 
   _renderRecent() {
@@ -708,22 +786,22 @@ ${isNew ? `<span class="chip new"><span class="dot" style="background:var(--warn
     el.hidden = false;
     const icon = (a) =>
       ({
-        opened: a.kind === "pr" ? G.pr(cv("--s3")) : G.issue(cv("--s3")),
-        reopened: a.kind === "pr" ? G.pr(cv("--s3")) : G.issue(cv("--s3")),
-        commented: G.comment(cv("--s4")),
-        reviewed: G.review(cv("--s5")),
-        closed: G.closed(cv("--s6")),
-        merged: G.merged(cv("--s6")),
-      })[a.type] || G.pulse("var(--muted)");
+        opened: a.kind === "pr" ? G.pr(cv("--teal")) : G.issue(cv("--teal")),
+        reopened: a.kind === "pr" ? G.pr(cv("--teal")) : G.issue(cv("--teal")),
+        commented: G.comment(cv("--amber")),
+        reviewed: G.review(cv("--violet")),
+        closed: G.closed(cv("--blue")),
+        merged: G.merged(cv("--blue")),
+      })[a.type] || G.pulse("var(--dim)");
     const verb = (a) =>
       a.type === "reviewed" ? (REVIEW[a.state] || ["reviewed"])[0] : a.type === "opened" || a.type === "reopened" ? `${a.type} ${a.kind === "pr" ? "pull request" : "issue"}` : a.type;
     const rows = snap.recent
       .map(
         (a) => `<div class="fe" data-act="goto" data-key="${esc(a.key)}" tabindex="0" data-tip="${esc(a.preview || a.title)}">${icon(a)}
-<span class="tx"><b>${esc(a.actor)}</b> ${esc(verb(a))} <span class="muted">${esc(short(a.repo))}#${a.number}</span> ${esc(a.title)}</span><span class="muted small" data-tip="${esc(when(a.at))}">${esc(ago(a.at))}</span></div>`,
+<span class="tx"><b>${esc(a.actor)}</b> ${esc(verb(a))} <span class="dim">${esc(short(a.repo))}#${a.number}</span> ${esc(a.title)}</span><span class="dim small" data-tip="${esc(when(a.at))}">${esc(ago(a.at))}</span></div>`,
       )
       .join("");
-    el.innerHTML = `<h2>Recent activity <small>newest first</small></h2><div class="feed">${rows || `<div class="empty">No activity yet. It appears as GitHub delivers it.</div>`}</div>`;
+    el.innerHTML = `<h2><i></i>Recent activity <small class="r">newest first</small></h2><div class="feed">${rows || `<div class="empty">No activity yet. It appears as GitHub delivers it.</div>`}</div>`;
   }
 
   async _fetch(key, markSeen) {

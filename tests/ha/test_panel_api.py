@@ -268,6 +268,10 @@ async def test_the_panel_is_registered_for_administrators_and_served(
     resp = await client.get(f"{STATIC_URL}/github-inbox-panel.js")
     assert resp.status == 200
     assert "customElements.define" in await resp.text()
+    for name in ("theme.css", "theme.js", "VERSION"):
+        asset = await client.get(f"{STATIC_URL}/airgap-theme/{name}")
+        assert asset.status == 200
+        assert "1.0.0" in (await asset.text()).splitlines()[0]
 
 
 async def test_last_delivery_sensor(

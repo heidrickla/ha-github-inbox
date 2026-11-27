@@ -2,6 +2,12 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
+## [0.1.11] - 2026-11-26
+
+### Changed
+
+- The sidebar panel uses Airgap Theme 1.0.0, including its animated background and dark and light styles.
+
 ## [0.1.10] - 2026-11-16
 
 ### Fixed
