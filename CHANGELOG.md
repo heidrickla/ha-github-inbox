@@ -2,6 +2,13 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
+## [0.1.12] - 2026-11-26
+
+### Changed
+
+- Airgap Theme 1.2.0 gives the repository chart rounded, separated fills with colour-matched glows.
+- Amber highlights requested changes, a retained snapshot, unreadable CI, unknown sync or CI status, and an installation still waiting for its first delivery.
+
 ## [0.1.11] - 2026-11-26
 
 ### Changed

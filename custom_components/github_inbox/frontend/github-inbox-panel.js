@@ -40,8 +40,8 @@ button.tile:hover,.tile[aria-pressed=true]{border-color:var(--accent)}
 .brow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brow .t{text-align:right;color:var(--dim)}
 .brow .bar{height:12px;margin:0}
-.bar-parts{display:flex;gap:2px;height:100%;border-radius:inherit;overflow:hidden}
-.bar-parts>i{display:block;height:100%;min-width:3px}
+.brow .seg{height:100%;margin:0}
+.brow .seg>span{height:100%}
 .cols{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:16px;border-bottom:1px solid var(--line)}
 .col{flex:1;display:flex;flex-direction:column-reverse;gap:2px;height:100%;position:relative;min-width:0}
 .col>i{display:block;width:100%;min-height:2px}
@@ -162,7 +162,7 @@ const ACT = [
 ];
 const REVIEW = {
   approved: ["approved", "--ok"],
-  changes_requested: ["requested changes", "--bad"],
+  changes_requested: ["requested changes", "--attention"],
   commented: ["reviewed", "--faint"],
   dismissed: ["review dismissed", "--faint"],
 };
@@ -463,7 +463,7 @@ class GitHubInboxPanel extends HTMLElement {
     const el = this.shadowRoot.getElementById("status");
     if (!el) return;
     if (this._error) {
-      el.innerHTML = `<span class="pill bad"><span class="dot bad"></span>${esc(this._error)}</span><span class="dim small">${this._snap ? "Last snapshot retained; data may be stale" : "Inbox unavailable"}</span>`;
+      el.innerHTML = `<span class="pill bad"><span class="dot bad"></span>${esc(this._error)}</span>${this._snap ? '<span class="small t-warn">Last snapshot retained; data may be stale</span>' : '<span class="small dim">Inbox unavailable</span>'}`;
       return;
     }
     const snap = this._snap;
@@ -473,7 +473,8 @@ class GitHubInboxPanel extends HTMLElement {
     }
     el.innerHTML = snap.sync
       .map((s) => {
-        const [word, tone] = SYNC[s.state] || [s.state, "unk"];
+        const [word, tone] = SYNC[s.state] || [s.state, "warn"];
+        const delivery = s.last_delivery ? "unk" : "warn";
         const tip = [
           `${s.account}: ${word}`,
           s.error ? `error: ${s.error}` : "",
@@ -481,7 +482,7 @@ class GitHubInboxPanel extends HTMLElement {
           `last sync: ${s.last_sync ? when(s.last_sync) : "none yet"}`,
         ].filter(Boolean).join("\n");
         return `<span class="pill ${tone}" data-tip="${esc(tip)}">${tone === "ok" ? '<i class="live"></i>' : `<span class="dot ${tone}"></span>`}${esc(s.account)} ${esc(word)}</span>
-<span class="pill unk" data-tip="${esc(tip)}">${G.pulse("var(--dim)")}delivery ${esc(ago(s.last_delivery))}</span>`;
+<span class="pill ${delivery}" data-tip="${esc(tip)}">${G.pulse(s.last_delivery ? cv("--dim") : cv("--attention"))}delivery ${esc(ago(s.last_delivery))}</span>`;
       })
       .join("");
   }
@@ -539,14 +540,14 @@ class GitHubInboxPanel extends HTMLElement {
       return `<div class="banner stale"><div>${esc(p.account)}: Open the ${settings ? `<a href="${esc(settings)}" target="_blank" rel="noopener noreferrer">GitHub App settings</a>` : "GitHub App settings"} and add Actions read under Repository permissions and tick Workflow run under Subscribe to events. Then open the ${installation ? `<a href="${esc(installation)}" target="_blank" rel="noopener noreferrer">installation</a>` : "installation"} and accept the new permission. Sync GitHub Inbox afterward.</div></div>`;
     }).join("");
     const rows = (snap.ci || []).map((r) => {
-      const [label, tone] = CI[r.state] || [r.state, "unk"];
+      const [label, tone] = CI[r.state] || [r.state, "warn"];
       const workflows = (r.workflows || []).map((w) => {
         const link = githubLink(w.html_url);
         const word = w.status === "completed" ? w.conclusion : w.status;
         const title = `${w.name} (${String(word || "unknown").replaceAll("_", " ")})`;
         return link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`;
       }).join("");
-      return `<div class="ci-row"><span class="badge ${tone}">${esc(label)}</span><span class="repo-name">${esc(r.repo)}${r.unreadable ? ` <span class="dim small">(unreadable)</span>` : ""}</span><span class="ci-workflows">${workflows || `<span class="dim">No runs</span>`}</span><span class="dim small">${r.newest_at ? esc(ago(r.newest_at)) : "-"}</span></div>`;
+      return `<div class="ci-row"><span class="badge ${tone}">${esc(label)}</span><span class="repo-name">${esc(r.repo)}${r.unreadable ? ' <span class="small t-warn">(unreadable)</span>' : ""}</span><span class="ci-workflows">${workflows || `<span class="dim">No runs</span>`}</span><span class="dim small">${r.newest_at ? esc(ago(r.newest_at)) : "-"}</span></div>`;
     }).join("");
     el.innerHTML = `${permissions}<div class="ci-tiles">${tiles}</div>${rows || `<div class="dim small">No installed repositories.</div>`}`;
   }
@@ -599,9 +600,9 @@ class GitHubInboxPanel extends HTMLElement {
       .map((r) => {
         const total = r.issues + r.prs + r.drafts;
         const tip = `${r.repo}\n${r.issues} issues, ${r.prs} pull requests${r.drafts ? `, ${r.drafts} drafts` : ""}${r.unseen ? `\n${r.unseen} unseen` : ""}`;
-        const seg = (n, cls) => n ? `<i class="${cls}" style="flex:${n}"></i>` : "";
+        const seg = (n, cls) => n ? `<span style="flex:${n}"><b class="${cls}" style="width:100%"></b></span>` : "";
         return `<div class="brow${this._repo === r.repo ? " on" : ""}" data-act="repo" data-repo="${esc(r.repo)}" tabindex="0" data-tip="${esc(tip)}">
-<span class="n">${esc(short(r.repo))}</span><div class="bar"><div class="bar-parts" style="width:${(100 * total) / max}%">${seg(r.issues, "f-ok")}${seg(r.prs, "f-warn")}${seg(r.drafts, "f-unk")}</div></div>
+<span class="n">${esc(short(r.repo))}</span><div class="bar"><div class="seg" style="width:${(100 * total) / max}%">${seg(r.issues, "f-ok")}${seg(r.prs, "f-warn")}${seg(r.drafts, "f-unk")}</div></div>
 <span class="t">${total}</span></div>`;
       })
       .join("");
@@ -731,8 +732,10 @@ ${total ? `<span class="tot" style="bottom:calc(${h(total)} + 3px)">${total}</sp
       : "";
     const draft = i.draft ? '<span class="badge unk">draft</span>' : "";
     const fresh = i.unseen ? '<span class="badge warn">new</span>' : "";
+    const review = i.last?.kind === "review" ? REVIEW[i.last.state] || ["reviewed"] : null;
+    const reviewTone = review?.[1] === "--attention" ? ' class="t-warn"' : "";
     const last = i.last
-      ? `<span>${avatar(i.last.author, false, mine(i.last.author))} ${esc(i.last.kind === "review" ? (REVIEW[i.last.state] || ["reviewed"])[0] : "commented")} ${esc(ago(i.last.at))}</span>`
+      ? `<span>${avatar(i.last.author, false, mine(i.last.author))} <span${reviewTone}>${esc(review?.[0] || "commented")}</span> ${esc(ago(i.last.at))}</span>`
       : "";
     return `<div class="item${open ? " open" : ""}" data-key="${esc(i.key)}">
 <div class="item-row" data-act="toggle" data-key="${esc(i.key)}" tabindex="0" role="button" aria-expanded="${open}">
@@ -789,7 +792,7 @@ ${isNew ? '<span class="badge warn">new</span>' : ""}<span class="pv">${esc(e.pr
         opened: a.kind === "pr" ? G.pr(cv("--teal")) : G.issue(cv("--teal")),
         reopened: a.kind === "pr" ? G.pr(cv("--teal")) : G.issue(cv("--teal")),
         commented: G.comment(cv("--amber")),
-        reviewed: G.review(cv("--violet")),
+        reviewed: G.review(cv(REVIEW[a.state]?.[1] === "--attention" ? "--attention" : "--violet")),
         closed: G.closed(cv("--blue")),
         merged: G.merged(cv("--blue")),
       })[a.type] || G.pulse("var(--dim)");

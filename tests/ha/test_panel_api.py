@@ -33,6 +33,7 @@ from custom_components.github_inbox.const import (
     VERSION,
 )
 from custom_components.github_inbox.coordinator import InboxCoordinator
+from custom_components.github_inbox.panel import FRONTEND
 from custom_components.github_inbox.websocket import SNAPSHOT_DELAY
 from tests.ha.conftest import GitHub, setup_entry
 from tests.payloads import REPO, comment, issue
@@ -271,7 +272,8 @@ async def test_the_panel_is_registered_for_administrators_and_served(
     for name in ("theme.css", "theme.js", "VERSION"):
         asset = await client.get(f"{STATIC_URL}/airgap-theme/{name}")
         assert asset.status == 200
-        assert "1.0.0" in (await asset.text()).splitlines()[0]
+        path = FRONTEND / "airgap-theme" / name
+        assert await asset.read() == await hass.async_add_executor_job(path.read_bytes)
 
 
 async def test_last_delivery_sensor(
