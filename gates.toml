@@ -1,0 +1,28 @@
+# The gates a change to this repository lands under: `ship land` runs each gate whose paths match a staged or
+# branch-changed file, and every gate without paths. They are the CI workflows' commands. GATE_PY names the
+# Python 3.14 environment holding pytest-homeassistant-custom-component 0.13.357, mypy and ruff (.gitea/workflows/validate.yml).
+
+# Whitespace errors in what the branch adds over the forge.
+[[gate]]
+name = "diff"
+command = ["git", "diff", "--check", "gitea/main...HEAD"]
+
+[[gate]]
+name = "ruff"
+command = ["bash", "-c", "${GATE_PY:-$HOME/venvs/ha-github-inbox/bin/python} -m ruff check . && ${GATE_PY:-$HOME/venvs/ha-github-inbox/bin/python} -m ruff format --check ."]
+paths = ["custom_components/**", "tests/**", "tools/**", "conftest.py", "pyproject.toml", "gates.toml"]
+
+[[gate]]
+name = "mypy"
+command = ["bash", "-c", "${GATE_PY:-$HOME/venvs/ha-github-inbox/bin/python} -m mypy custom_components/github_inbox"]
+paths = ["custom_components/**", "pyproject.toml", "gates.toml"]
+
+[[gate]]
+name = "pytest"
+command = ["bash", "-c", "${GATE_PY:-$HOME/venvs/ha-github-inbox/bin/python} -m pytest tests --cov=custom_components/github_inbox --cov-fail-under=95 -p no:cacheprovider"]
+paths = ["custom_components/**", "tests/**", "conftest.py", "pyproject.toml", "gates.toml"]
+
+[[gate]]
+name = "validate"
+command = ["bash", "-c", "${GATE_PY:-$HOME/venvs/ha-github-inbox/bin/python} tools/validate_local.py"]
+paths = ["custom_components/**", "tools/validate_local.py", "hacs.json", "pyproject.toml", "gates.toml"]
