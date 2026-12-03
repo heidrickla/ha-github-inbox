@@ -14,7 +14,7 @@ The screenshots render the committed panel with invented repositories and activi
 | Connect | Press the button, then Submit, Create GitHub App on GitHub, install the app on your repositories, and Submit on the last screen. [![Open your Home Assistant instance and start setting up GitHub Inbox.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=github_inbox) |
 | Check | GitHub Inbox appears in the sidebar for administrators and fills as the first sync completes. |
 
-Requires Home Assistant 2026.3 or later, a route GitHub can reach (Home Assistant Cloud or an external URL) and a GitHub account or organization you own. Details are under [Requirements](#requirements) and [Installation](#installation). Documentation: this README, [CHANGELOG.md](CHANGELOG.md) and [docs/contributing.md](docs/contributing.md). Licence: MIT, in [LICENSE](LICENSE).
+Requires Home Assistant 2026.3 or later, a route GitHub can reach (Home Assistant Cloud or an external URL) and a GitHub account or organization you own. Details are under [Requirements](#requirements) and [Installation](#installation). Documentation: this README, [CHANGELOG.md](CHANGELOG.md) and [docs/development.md](docs/development.md). Licence: MIT, in [LICENSE](LICENSE).
 
 The integration creates a private GitHub App for your account from inside the config flow. GitHub hands the app's key and webhook secret to Home Assistant once; the setup asks for nothing to be typed. Each comment and review shows as one line until you open it. New activity and CI failures or recoveries can also notify your phone.
 
@@ -221,7 +221,7 @@ Diagnostics (the integration's three dots, Download diagnostics) carry the sync 
 
 ## Development
 
-Contributions: see [docs/contributing.md](docs/contributing.md). Tests run on Linux under Python 3.14 with `pytest-homeassistant-custom-component` 0.13.357 (Home Assistant 2026.8.3).
+Development and contributions: see [docs/development.md](docs/development.md). Tests run on Linux under Python 3.14 with `pytest-homeassistant-custom-component` 0.13.357 (Home Assistant 2026.8.3).
 
 ```bash
 python -m pytest tests --cov=custom_components/github_inbox --cov-fail-under=95
