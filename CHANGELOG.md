@@ -2,6 +2,12 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
+## [0.2.0] - 2026-12-03
+
+### Added
+
+- The panel's theme button cycles dark, light and Home Assistant default. Default draws the panel with your Home Assistant theme's colors and font, flat, with no glow, grid or scan sweep. The button names the next theme, the choice is remembered and the first visit stays dark. Airgap Theme 1.3.0.
+
 ## [0.1.13] - 2026-12-03
 
 ### Changed

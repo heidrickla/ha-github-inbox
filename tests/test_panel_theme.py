@@ -16,18 +16,18 @@ THEME = FRONTEND / "airgap-theme"
 @pytest.mark.parametrize(
     ("name", "digest"),
     [
-        ("VERSION", "1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"),
+        ("VERSION", "64d23f858ef51b0f996e4966d4e27c0371b437e2d2787890b1f7ad22d4ec5663"),
         (
             "theme.css",
-            "48ca3cd3992698f58093bb9eec141452f994c2da9d9ea70f45079d23be893bf6",
+            "484e6eb9221a610e2cc405c250ec088425e1e1ce29425bcf7f9fcc97f3145a5f",
         ),
         (
             "theme.js",
-            "da4bae5b985f46d3cc09af6b5c9e28b98071b80b982ca4ac7cf47a0281417f35",
+            "b01f30781664e373bf6ce09db828aab0318031910d9413259e0cbe4e78b11a2a",
         ),
     ],
 )
-def test_vendored_airgap_theme_matches_version_1_2_0(name: str, digest: str) -> None:
+def test_vendored_airgap_theme_matches_version_1_3_0(name: str, digest: str) -> None:
     assert sha256((THEME / name).read_bytes()).hexdigest() == digest
 
 
@@ -35,3 +35,8 @@ def test_panel_has_no_local_palette() -> None:
     panel = (FRONTEND / "github-inbox-panel.js").read_text(encoding="utf-8")
     assert not re.search(r"--[\w-]+\s*:", panel)
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\((?!var\()", panel)
+
+
+def test_panel_toggle_cycles_dark_light_and_home_assistant_default() -> None:
+    panel = (FRONTEND / "github-inbox-panel.js").read_text(encoding="utf-8")
+    assert 'const THEMES = ["dark", "light", "default"];' in panel

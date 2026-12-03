@@ -22,7 +22,7 @@ The integration creates a private GitHub App for your account from inside the co
 
 ### The panel
 
-GitHub Inbox in the sidebar, for administrators. Dark by default, with a light toggle.
+GitHub Inbox in the sidebar, for administrators. Dark by default; the theme button cycles dark, light and Home Assistant default, which follows your Home Assistant theme.
 
 ![GitHub Inbox list filtered to open issues, with one issue open](docs/images/dashboard-filtered-preview.png)
 

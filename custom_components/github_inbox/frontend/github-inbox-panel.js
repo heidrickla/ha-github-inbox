@@ -25,6 +25,7 @@ button.tile:hover,.tile[aria-pressed=true]{border-color:var(--accent)}
 .tile[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--accent)}
 .tile .txt{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;flex:1}
 .tile-label{font:600 var(--fs-base)/1.25 var(--mono);overflow-wrap:anywhere}
+[data-theme=default] .tile-label{font-family:var(--sans)}
 .tile .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .ico{flex:none;width:36px;height:36px;border-radius:var(--r-md);display:grid;place-items:center;background:var(--track)}
 .inbox-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(21rem,100%),1fr));gap:var(--sp-3);margin-top:var(--sp-3)}
@@ -182,6 +183,11 @@ const CI = {
   action_required: ["Action required", "warn"],
 };
 const THEME_KEY = "github-inbox-theme";
+// The Airgap Theme toggle's cycle, names and labels; the first mode is the first-visit default.
+const THEMES = ["dark", "light", "default"];
+const THEME_NAMES = { dark: "dark", light: "light", default: "Home Assistant default" };
+const THEME_LABELS = { dark: "Dark theme", light: "Light theme", default: "HA default" };
+const nextTheme = (mode) => THEMES[(THEMES.indexOf(mode) + 1) % THEMES.length];
 
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -283,13 +289,13 @@ class GitHubInboxPanel extends HTMLElement {
     this._details = new Map();
     this._loading = new Set();
     this._error = "";
-    let theme = "dark";
+    let theme = null;
     try {
-      theme = localStorage.getItem(THEME_KEY) || "dark";
+      theme = localStorage.getItem(THEME_KEY);
     } catch (_e) {
       /* storage blocked: default */
     }
-    this._theme = theme === "light" ? "light" : "dark";
+    this._theme = THEMES.includes(theme) ? theme : THEMES[0];
     try {
       this._deepLink = new URLSearchParams(window.location.search).get("item");
     } catch (_e) {
@@ -303,6 +309,7 @@ class GitHubInboxPanel extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     if (this._menu) this._menu.hass = hass;
+    if (this._surface) this._renderScheme();
     if (first && this.isConnected) this._subscribe();
   }
   get hass() {
@@ -355,7 +362,7 @@ class GitHubInboxPanel extends HTMLElement {
 <div class="inbox-scroll"><main class="wrap">
 <header class="header top"><span id="menu"></span><div class="logo">${LOGO}<div><h1>GitHub Inbox</h1><p class="lede">Issues, pull requests and CI across your repositories</p></div></div>
 <div class="btns actions"><button class="primary" data-act="sync" data-tip="Read every open item from GitHub again">Sync now</button>
-<button data-act="seen-all">Mark all seen</button><button class="ghost" data-act="theme" id="theme"></button></div></header>
+<button data-act="seen-all">Mark all seen</button><button class="ghost" data-act="theme" id="theme">Light theme</button></div></header>
 <div class="card row statusline" role="status"><h2><i></i>Connection and freshness</h2><div class="row status" id="status"></div></div>
 <section class="tiles" id="tiles"></section>
 <section class="card wide" id="ci"><h2><i></i>GitHub Actions CI</h2><div id="ci-content"></div></section>
@@ -455,8 +462,20 @@ class GitHubInboxPanel extends HTMLElement {
   }
 
   _renderTheme() {
+    const next = nextTheme(this._theme);
+    const button = this.shadowRoot.getElementById("theme");
     this._surface.setAttribute("data-theme", this._theme);
-    this.shadowRoot.getElementById("theme").textContent = this._theme === "dark" ? "Light" : "Dark";
+    button.textContent = THEME_LABELS[next];
+    button.title = `Switch to the ${THEME_NAMES[next]} theme`;
+    button.setAttribute("aria-label", `Theme: ${THEME_NAMES[this._theme]}. Switch to the ${THEME_NAMES[next]} theme`);
+    button.dataset.themeNext = next;
+    this._renderScheme();
+  }
+
+  // The default mode paints with the HA variables the panel inherits; HA's dark flag picks the native controls' scheme.
+  _renderScheme() {
+    const dark = this._hass && this._hass.themes ? this._hass.themes.darkMode : undefined;
+    this._surface.style.colorScheme = this._theme === "default" && dark !== undefined ? (dark ? "dark" : "light") : "";
   }
 
   _renderStatus() {
@@ -892,7 +911,7 @@ ${isNew ? '<span class="badge warn">new</span>' : ""}<span class="pv">${esc(e.pr
     } else if (act === "seen-all") {
       this._hass.callWS({ type: "github_inbox/mark_seen", all: true }).catch(() => {});
     } else if (act === "theme") {
-      this._theme = this._theme === "dark" ? "light" : "dark";
+      this._theme = nextTheme(this._theme);
       try {
         localStorage.setItem(THEME_KEY, this._theme);
       } catch (_e) {
