@@ -2,6 +2,18 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
+## [0.2.1] - 2026-12-03
+
+### Fixed
+
+- Diagnostics redact the GitHub account, organization and repository names wherever they appear, including in a sync error's API path, as well as the app and installation ids and the Your GitHub logins option.
+- The Failing CI sensor is unknown while the app cannot read Actions, and leaves out a repository whose Actions listing GitHub refused, where it used to count stored runs.
+- A sync that fails with an unexpected error retries on the same 5, 15 and 60 minute backoff as a GitHub error.
+
+### Changed
+
+- The README is the short store page; setup, options, the panel tour, limits and troubleshooting moved to `docs/setup.md` and `docs/how-it-works.md`, and the module map to `docs/development.md`.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added

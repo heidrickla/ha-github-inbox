@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "github_inbox"
-VERSION: Final = "0.2.0"
+VERSION: Final = "0.2.1"
 NAME: Final = "GitHub Inbox"
 DOCS_URL: Final = "https://github.com/heidrickla/ha-github-inbox"
 
@@ -102,4 +102,3 @@ SYNC_RETRY: Final = (300, 900, 3600)
 ACTIVITY_KEEP: Final = 500
 ACTIVITY_DAYS: Final = 30
 DELIVERY_KEEP: Final = 500
-TIMELINE_KEEP: Final = 200

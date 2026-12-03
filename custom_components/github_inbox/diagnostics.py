@@ -1,14 +1,22 @@
-"""Diagnostics: the entry with its key, secret and webhook redacted, and counts; no titles or bodies."""
+"""Diagnostics: counts and sync state, with secrets and every account, organization and repository name redacted."""
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import model
 from .const import (
+    CONF_ACCOUNT,
+    CONF_ACCOUNT_ID,
+    CONF_APP_ID,
+    CONF_APP_SLUG,
+    CONF_APP_URL,
+    CONF_INSTALLATION_ID,
+    CONF_ME,
     CONF_NOTIFY_TARGETS,
     CONF_PRIVATE_KEY,
     CONF_WEBHOOK_ID,
@@ -16,9 +24,43 @@ from .const import (
 )
 from .coordinator import InboxConfigEntry
 
-TO_REDACT = {CONF_PRIVATE_KEY, CONF_WEBHOOK_SECRET, CONF_WEBHOOK_ID}
-# Notify service names carry device names.
-OPTIONS_TO_REDACT = {CONF_NOTIFY_TARGETS}
+# Secrets, and the fields that name the GitHub account, its app or its installation.
+TO_REDACT = {
+    CONF_PRIVATE_KEY,
+    CONF_WEBHOOK_SECRET,
+    CONF_WEBHOOK_ID,
+    CONF_ACCOUNT,
+    CONF_ACCOUNT_ID,
+    CONF_APP_ID,
+    CONF_APP_SLUG,
+    CONF_APP_URL,
+    CONF_INSTALLATION_ID,
+}
+# Notify service names carry device names; `me` lists the user's logins.
+OPTIONS_TO_REDACT = {CONF_NOTIFY_TARGETS, CONF_ME}
+
+
+def _scrub(value: Any, names: re.Pattern[str]) -> Any:
+    """Redact account and repository names wherever free text carries them (an error names its API path)."""
+    if isinstance(value, str):
+        return names.sub(REDACTED, value)
+    if isinstance(value, dict):
+        return {k: _scrub(v, names) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_scrub(v, names) for v in value]
+    return value
+
+
+def _names(entry: InboxConfigEntry) -> re.Pattern[str]:
+    coordinator = entry.runtime_data
+    # The account is required at setup, so the set is never empty.
+    found = {coordinator.account, *coordinator.me}
+    for repo in coordinator.store.data["repos"]:
+        found.update({repo, *repo.split("/")})
+    found.discard("")
+    alternatives = "|".join(re.escape(n) for n in sorted(found, key=len, reverse=True))
+    # Whole names only: a short login must not eat part of an ordinary word.
+    return re.compile(rf"(?<![\w.-])(?:{alternatives})(?![\w.-])", re.IGNORECASE)
 
 
 async def async_get_config_entry_diagnostics(
@@ -26,7 +68,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     coordinator = entry.runtime_data
     stored = coordinator.store.data
-    return {
+    report: dict[str, Any] = {
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
             "options": async_redact_data(dict(entry.options), OPTIONS_TO_REDACT),
@@ -64,3 +106,5 @@ async def async_get_config_entry_diagnostics(
             ),
         },
     }
+    scrubbed: dict[str, Any] = _scrub(report, _names(entry))
+    return scrubbed

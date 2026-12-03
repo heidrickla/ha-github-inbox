@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.components import persistent_notification
+from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -235,6 +236,11 @@ async def test_refused_ci_read_keeps_stored_runs(
     assert inbox.store.data["ci"][REPO]["workflows"] == before
     assert inbox.store.data["ci"][REPO]["unreadable"] is True
     assert build_snapshot(hass)["ci"][0]["unreadable"] is True
+    # A stored failure that could not be read again is not counted as failing.
+    assert inbox.data["failing_ci"] == 0
+    state = hass.states.get("sensor.github_heidrickla_failing_ci")
+    assert state is not None
+    assert state.attributes["repositories"] == []
 
 
 async def test_partial_installation_listing_keeps_ci_only_repositories(
@@ -348,6 +354,12 @@ async def test_missing_actions_permission_is_reported_at_setup(
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
     assert inbox.store.data["ci"][REPO]["unreadable"] is True
     assert build_snapshot(hass)["ci_permissions"][0]["account"] == ACCOUNT
+    # CI that cannot be read is unknown, not zero failures.
+    assert inbox.data["failing_ci"] is None
+    state = hass.states.get("sensor.github_heidrickla_failing_ci")
+    assert state is not None
+    assert state.state == STATE_UNKNOWN
+    assert state.attributes["repositories"] == []
 
 
 async def test_ci_notifications_fail_recover_repeat_and_option(

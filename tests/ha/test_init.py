@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import logging
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -384,6 +385,7 @@ async def test_a_failed_sync_makes_entities_unavailable_and_retries(
     github: GitHub,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.INFO)
     github.token()
     github.repos(status=500)
     coordinator = await setup_entry(hass, config_entry)
@@ -412,6 +414,7 @@ async def test_a_failed_sync_makes_entities_unavailable_and_retries(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert coordinator.last_update_success
     assert hass.states.get(ISSUES).state == "1"
+    assert caplog.text.count("data recovered") == 1
 
 
 async def test_a_sync_refused_for_auth_starts_reauth(
@@ -590,6 +593,14 @@ async def test_an_unexpected_sync_error_is_shown_and_raised(
     assert not coordinator.last_update_success
     assert coordinator.sync_state == "failed"
     assert coordinator.sync_error == "boom"
+    # It retries on the same backoff as a GitHub error, and recovers.
+    before = github.calls("get", "/installation/repositories")
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + dt.timedelta(seconds=SYNC_RETRY[0] + 1)
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert github.calls("get", "/installation/repositories") == before + 1
+    assert coordinator.last_update_success
 
 
 async def test_unload_stops_when_a_platform_will_not_unload(

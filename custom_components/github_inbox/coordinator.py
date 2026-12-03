@@ -107,7 +107,6 @@ class InboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.installation_lost = False
         self._closed = False
         self._refresh_warned = False
-        self.data = self._counts()
         self._gen: dict[str, int] = {}
         self._ci_gen: dict[str, int] = {}
         self.ci_permission: dict[str, str] | None = None
@@ -129,6 +128,7 @@ class InboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "repository": self._on_repository,
             "workflow_run": self._on_workflow_run,
         }
+        self.data = self._counts()
 
     # ------------------------------------------------------------- state
 
@@ -156,12 +156,22 @@ class InboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "prs": sum(1 for i in items if i["kind"] == "pr"),
             "drafts": sum(1 for i in items if i["kind"] == "pr" and i["draft"]),
             "unseen": sum(1 for i in items if model.unseen(i, seen, self.me)),
-            "failing_ci": sum(
-                model.ci_state(v["workflows"]) == "failing"
-                for v in self.store.data["ci"].values()
-            ),
+            "failing_ci": None
+            if (failing := self.failing_repos()) is None
+            else len(failing),
             "last_delivery": last_delivery,
         }
+
+    def failing_repos(self) -> list[str] | None:
+        """Repositories whose CI was read and is failing; None while the app cannot read Actions."""
+        if self.ci_permission is not None:
+            return None
+        return sorted(
+            repo
+            for repo, value in self.store.data["ci"].items()
+            if not value.get("unreadable")
+            and model.ci_state(value["workflows"]) == "failing"
+        )
 
     def account_view(self) -> dict[str, Any]:
         """This account's state for the panel snapshot."""
@@ -233,18 +243,18 @@ class InboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="auth_failed"
             ) from err
-        except GitHubError as err:
+        except Exception as err:
+            # Any other failure retries on the same backoff; nothing else would sync again.
             self._failed(err)
             self._schedule_sync(SYNC_RETRY[min(self._retry, len(SYNC_RETRY) - 1)])
             self._retry += 1
+            if not isinstance(err, GitHubError):
+                raise
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="sync_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
-        except Exception as err:
-            self._failed(err)
-            raise
         self._retry = 0
         self.sync_state = "ok"
         self.sync_error = None

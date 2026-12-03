@@ -24,6 +24,7 @@ from pytest_homeassistant_custom_component.components.diagnostics import (
 )
 
 from custom_components.github_inbox import model
+from custom_components.github_inbox.api import GitHubConnectionError
 from custom_components.github_inbox.const import (
     DOMAIN,
     PANEL_URL,
@@ -35,7 +36,7 @@ from custom_components.github_inbox.const import (
 from custom_components.github_inbox.coordinator import InboxCoordinator
 from custom_components.github_inbox.panel import FRONTEND
 from custom_components.github_inbox.websocket import SNAPSHOT_DELAY
-from tests.ha.conftest import GitHub, setup_entry
+from tests.ha.conftest import ACCOUNT, GitHub, setup_entry
 from tests.payloads import REPO, comment, issue
 
 KEY = f"{REPO}#2"
@@ -266,11 +267,13 @@ async def test_diagnostics_redact_the_secrets(
         options={
             **inbox.config_entry.options,
             "notify_targets": ["mobile_app_alex_phone"],
+            "me": [ACCOUNT, "second-login"],
         },
     )
     await hass.async_block_till_done(wait_background_tasks=True)
     diag = await get_diagnostics_for_config_entry(hass, hass_client, inbox.config_entry)
     assert "mobile_app_alex_phone" not in str(diag)
+    assert "second-login" not in str(diag)
     assert diag["entry"]["options"]["notify_targets"] == "**REDACTED**"
     text = str(diag)
     assert pem not in text
@@ -282,6 +285,21 @@ async def test_diagnostics_redact_the_secrets(
     assert diag["counts"]["ci"]["no_ci"] == 1
     assert diag["sync"]["state"] == "ok"
     assert "ATX buttons" not in text
+    # Nothing names the account, its app or a repository (frenck's HACS review).
+    assert ACCOUNT not in text
+    assert REPO.split("/")[1] not in text
+    assert "ha-inbox-test" not in text
+    for key in ("account", "account_id", "app_id", "app_url", "installation_id"):
+        assert diag["entry"]["data"][key] == "**REDACTED**"
+    assert diag["entry"]["options"]["me"] == "**REDACTED**"
+
+
+async def test_diagnostics_redact_names_in_a_sync_error(
+    hass: HomeAssistant, inbox: InboxCoordinator, hass_client: Any
+) -> None:
+    inbox._failed(GitHubConnectionError(f"/repos/{REPO.upper()}/issues: HTTP 502"))
+    diag = await get_diagnostics_for_config_entry(hass, hass_client, inbox.config_entry)
+    assert diag["sync"]["error"] == "/repos/**REDACTED**/issues: HTTP 502"
 
 
 async def test_the_panel_is_registered_for_administrators_and_served(

@@ -95,10 +95,4 @@ class InboxSensor(InboxEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self.entity_description.key != "failing_ci":
             return None
-        return {
-            "repositories": sorted(
-                repo
-                for repo, value in self.coordinator.store.data["ci"].items()
-                if model.ci_state(value["workflows"]) == "failing"
-            )
-        }
+        return {"repositories": self.coordinator.failing_repos() or []}
