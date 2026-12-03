@@ -1,18 +1,22 @@
 # GitHub Inbox for Home Assistant
 
-Open issues, pull requests and GitHub Actions CI across your GitHub repositories, in a Home Assistant sidebar panel, with each comment and review collapsed to one line until you open it. GitHub pushes every change to Home Assistant through a webhook, so nothing polls. New activity and CI failures or recoveries can also notify your phone.
+Open issues, pull requests and GitHub Actions CI across your GitHub repositories, in a Home Assistant sidebar panel that GitHub updates by webhook.
 
-The integration creates a private GitHub App for your account from inside the config flow. GitHub hands the app's key and webhook secret to Home Assistant once; the setup asks for nothing to be typed.
+![GitHub Inbox overview with activity, CI and repository summaries](docs/images/dashboard-overview-preview.png)
 
-## Screenshots
+The screenshots render the committed panel with invented repositories and activity; they contain no account data.
 
-![The Connect GitHub setup screen with the Advanced section collapsed](docs/images/setup.png)
+## Quick start
 
-The first setup screen. Submit opens GitHub to create the app.
+| Step | What to do |
+|---|---|
+| Install | Press the button, then Download in HACS, and restart Home Assistant. [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=heidrickla&repository=ha-github-inbox&category=integration) |
+| Connect | Press the button, then Submit, Create GitHub App on GitHub, install the app on your repositories, and Submit on the last screen. [![Open your Home Assistant instance and start setting up GitHub Inbox.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=github_inbox) |
+| Check | GitHub Inbox appears in the sidebar for administrators and fills as the first sync completes. |
 
-![The setup screen shown when GitHub cannot reach Home Assistant](docs/images/no-route.png)
+Requires Home Assistant 2026.3 or later, a route GitHub can reach (Home Assistant Cloud or an external URL) and a GitHub account or organization you own. Details are under [Requirements](#requirements) and [Installation](#installation). Documentation: this README, [CHANGELOG.md](CHANGELOG.md) and [docs/contributing.md](docs/contributing.md). Licence: MIT, in [LICENSE](LICENSE).
 
-Without Home Assistant Cloud or an external URL, setup says what is missing and checks again on Submit.
+The integration creates a private GitHub App for your account from inside the config flow. GitHub hands the app's key and webhook secret to Home Assistant once; the setup asks for nothing to be typed. Each comment and review shows as one line until you open it. New activity and CI failures or recoveries can also notify your phone.
 
 ## What you get
 
@@ -20,11 +24,7 @@ Without Home Assistant Cloud or an external URL, setup says what is missing and 
 
 GitHub Inbox in the sidebar, for administrators. Dark by default, with a light toggle.
 
-![GitHub Inbox overview with activity, CI and repository summaries](docs/images/dashboard-overview-preview.png)
-
-![GitHub Inbox list filtered to open issues](docs/images/dashboard-filtered-preview.png)
-
-These previews render the committed panel with invented repositories and activity; they do not contain account data.
+![GitHub Inbox list filtered to open issues, with one issue open](docs/images/dashboard-filtered-preview.png)
 
 | Part | What it shows |
 |---|---|
@@ -89,6 +89,14 @@ The setup asks for nothing to be typed:
 
 The Advanced section of the first screen holds the app's name, an organization to create it on instead of your account, and the webhook route; the defaults fit most setups. If GitHub cannot reach Home Assistant yet, the setup says so and links to Home Assistant Cloud and the network settings, and Submit checks again.
 
+![The Connect GitHub setup screen with the Advanced section collapsed](docs/images/setup.png)
+
+The first setup screen. Submit opens GitHub to create the app.
+
+![The setup screen shown when GitHub cannot reach Home Assistant](docs/images/no-route.png)
+
+Without Home Assistant Cloud or an external URL, setup says what is missing and checks again on Submit.
+
 Without the buttons: HACS, the three-dot menu, Custom repositories, add `https://github.com/heidrickla/ha-github-inbox` as an Integration, download GitHub Inbox and restart; then Settings, Devices & services, Add integration, GitHub Inbox. Manual install: copy `custom_components/github_inbox` into your configuration's `custom_components` folder and restart.
 
 From the Home Assistant app, the GitHub pages open in the phone's browser at another of Home Assistant's addresses: the Home Assistant Cloud address while the app uses the local one, the local address otherwise. On Android the create and install pages first open an `intent:` address that no app handles, so the browser keeps GitHub's pages and does not pass them to the GitHub app.
@@ -146,12 +154,14 @@ Activity on a closed issue or a merged pull request does not return it to the li
 
 ## Examples
 
+In entity ids, `<account>` is your GitHub login in lowercase.
+
 Flash the office light when a review asks for changes:
 
 ```yaml
 triggers:
   - trigger: state
-    entity_id: event.github_heidrickla_activity
+    entity_id: event.github_<account>_activity
 conditions:
   - condition: template
     value_template: >-
@@ -170,29 +180,23 @@ Announce a new issue on one repository:
 ```yaml
 triggers:
   - trigger: state
-    entity_id: event.github_heidrickla_activity
+    entity_id: event.github_<account>_activity
 conditions:
   - condition: template
     value_template: >-
       {{ trigger.to_state.attributes.event_type == 'opened'
          and trigger.to_state.attributes.kind == 'issue'
-         and trigger.to_state.attributes.repo == 'heidrickla/ha-glkvm' }}
+         and trigger.to_state.attributes.repo == '<account>/<repository>' }}
 actions:
   - action: notify.mobile_app_phone
     data:
-      title: New issue on ha-glkvm
+      title: New issue on <repository>
       message: "{{ trigger.to_state.attributes.title }}"
 ```
 
-A dashboard badge for unseen items: add `sensor.github_heidrickla_unseen` as a badge or tile.
+A dashboard badge for unseen items: add `sensor.github_<account>_unseen` as a badge or tile.
 
-## Use cases
-
-- Issues and pull requests on your repositories are seen the day they arrive, without watching GitHub's notification page.
-- A reviewer's request for changes reaches you where you are.
-- Automations on repository activity, such as a light, a chime or a dashboard alert.
-
-## Known limitations
+## Limits
 
 - One entry covers one account or organization, with its own app. Add the integration again for another.
 - The sync reads up to 1,000 open items per repository. Each item keeps its newest 200 comments, reviews and line comments.
@@ -217,7 +221,7 @@ Diagnostics (the integration's three dots, Download diagnostics) carry the sync 
 
 ## Development
 
-Tests run on Linux under Python 3.14 with `pytest-homeassistant-custom-component` 0.13.357 (Home Assistant 2026.8.3).
+Contributions: see [docs/contributing.md](docs/contributing.md). Tests run on Linux under Python 3.14 with `pytest-homeassistant-custom-component` 0.13.357 (Home Assistant 2026.8.3).
 
 ```bash
 python -m pytest tests --cov=custom_components/github_inbox --cov-fail-under=95
@@ -225,6 +229,10 @@ python -m pytest tests --cov=custom_components/github_inbox --cov-fail-under=95
 
 ```bash
 python -m mypy custom_components/github_inbox
+```
+
+```bash
+python -m ruff check . && python -m ruff format --check .
 ```
 
 ```bash
@@ -240,9 +248,13 @@ python tools/validate_local.py
 | `sanitize.py` | Allowlist HTML sanitiser for GitHub's rendering. |
 | `notes.py` | Notification text. |
 | `coordinator.py` | The inbox: webhook events, the sync, notifications. |
+| `store.py` | Persisted state: open items, seen marks, the activity log, recent delivery ids. |
+| `route.py` | How GitHub reaches Home Assistant: a Home Assistant Cloud cloudhook or the external URL. |
 | `webhook.py` | Signature check and delivery. |
 | `config_flow.py`, `views.py` | App creation through GitHub's manifest flow, installation, reauth, reconfigure, options. |
-| `websocket.py`, `frontend/` | The panel's commands and the panel. |
+| `sensor.py`, `event.py`, `entity.py` | The sensors, the activity event and the service device. |
+| `services.py`, `diagnostics.py` | The resync action and the diagnostics download. |
+| `panel.py`, `websocket.py`, `frontend/` | The panel's registration, its commands and the panel. |
 
 ## Quality scale
 
@@ -250,4 +262,4 @@ The integration is built to the Integration Quality Scale's platinum rules; `cus
 
 ## Licence
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](LICENSE).
