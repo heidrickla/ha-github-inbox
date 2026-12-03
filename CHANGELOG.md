@@ -2,6 +2,14 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
+## [0.1.13] - 2026-12-03
+
+### Changed
+
+- The README opens with the panel preview and a quick start, lists the requirements, and links the development guide in `docs/development.md`.
+- The panel previews and both setup screens are retaken, and the setup screen shows the Actions runs permission.
+- A test asserts that the resync action admits the owner and refuses a system user.
+
 ## [0.1.12] - 2026-11-26
 
 ### Changed
