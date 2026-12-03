@@ -205,6 +205,35 @@ async def test_resync_action_is_for_administrators(
     assert github.calls("get", "/installation/repositories") == before + 2
 
 
+async def test_resync_action_admits_the_owner_and_refuses_a_system_user(
+    hass: HomeAssistant,
+    inbox: InboxCoordinator,
+    hass_owner_user: Any,
+    github: GitHub,
+) -> None:
+    system_user = await hass.auth.async_create_system_user(
+        "automation helper", group_ids=["system-users"]
+    )
+    before = github.calls("get", "/installation/repositories")
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_RESYNC,
+        {},
+        blocking=True,
+        context=Context(user_id=hass_owner_user.id),
+    )
+    assert github.calls("get", "/installation/repositories") == before + 1
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_RESYNC,
+            {},
+            blocking=True,
+            context=Context(user_id=system_user.id),
+        )
+    assert github.calls("get", "/installation/repositories") == before + 1
+
+
 async def test_resync_action_reports_a_failure(
     hass: HomeAssistant, inbox: InboxCoordinator, github: GitHub
 ) -> None:
