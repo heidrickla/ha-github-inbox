@@ -2,6 +2,12 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
+## [0.2.2] - 2026-12-03
+
+### Fixed
+
+- Vendor Airgap Theme 1.3.1: light-mode cyan reaches 4.5:1 contrast, so cyan text and the primary button read on every light surface; in the Home Assistant default theme, card subtitles lose their letter-spacing and tiles their tinted gradient.
+
 ## [0.2.1] - 2026-12-03
 
 ### Fixed
