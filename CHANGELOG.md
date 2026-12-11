@@ -2,6 +2,16 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
+## [0.2.3] - 2026-12-11
+
+### Changed
+
+- Simplify the Marketplace README and move the setup details and automation examples into the linked guides.
+
+### Fixed
+
+- Check that links from issue and pull request details use HTTPS on GitHub, including links to individual comments and reviews.
+
 ## [0.2.2] - 2026-12-03
 
 ### Fixed
