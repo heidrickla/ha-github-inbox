@@ -18,6 +18,21 @@ An item is unseen when someone other than you has written on it since you last o
 
 Bodies are GitHub's own rendering, sanitised: links open on GitHub, images and videos become links, and scripts, styles and frames are dropped.
 
+## Entities and actions
+
+Each GitHub account has one service device.
+
+| Entity | What it reports |
+|---|---|
+| Open issues | Open issues across the installed repositories. |
+| Open pull requests | Open pull requests, including drafts. |
+| Unseen | Items with activity from others since you last opened them. |
+| Failing CI | The number of repositories with failing CI and their names. |
+| Activity | Open, reopen, close, merge, comment, and review events. Attributes include the repository, item number and kind, title, URL, actor, whether the actor is a bot or one of your logins, and review state. |
+| Last delivery | The latest webhook delivery time. This diagnostic sensor is disabled by default. |
+
+The entities are unavailable after a failed sync or if the GitHub App is suspended or uninstalled. Administrators, automations, and scripts can run `github_inbox.resync` to refresh all configured accounts.
+
 ## Data updates
 
 GitHub delivers each change to the webhook as it happens. Each delivery is checked against the app's webhook secret before it is read, and applied at once; a few seconds later the item is read from GitHub for its rendered text and full timeline.
@@ -35,6 +50,25 @@ Activity on a closed issue or a merged pull request does not return it to the li
 - Images in comments are shown as links.
 
 ## More examples
+
+Flash the office light when a review asks for changes (`<account>` is your GitHub login in lowercase):
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.github_<account>_activity
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.to_state.attributes.event_type == 'reviewed'
+         and trigger.to_state.attributes.state == 'changes_requested' }}
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.office
+    data:
+      flash: short
+```
 
 Announce a new issue on one repository (`<account>` is your GitHub login in lowercase):
 

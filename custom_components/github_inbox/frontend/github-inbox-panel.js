@@ -193,7 +193,7 @@ const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const cv = (name) => `var(${name})`;
 const short = (repo) => String(repo).split("/").pop();
-const githubLink = (url) => /^https:\/\/github\.com\/[A-Za-z0-9_.\/-]+$/.test(String(url || "")) ? String(url) : "";
+const githubLink = (url) => /^https:\/\/github\.com\/[A-Za-z0-9_.\/-]+(?:#[A-Za-z0-9_.-]+)?$/.test(String(url || "")) ? String(url) : "";
 
 function ago(iso, now = Date.now()) {
   const t = Date.parse(iso);
@@ -774,6 +774,7 @@ ${open ? `<div class="detail">${this._detailHtml(i, mine)}</div>` : ""}</div>`;
 <div class="ebody md">${d.body_html || `<p class="dim">No description.</p>`}</div></div>`;
     const entries = (d.timeline || [])
       .map((e) => {
+        const link = githubLink(e.url);
         const isOpen = this._openEntries.has(e.id);
         const isNew = e.at > seenAt && !mine(e.author);
         let what = "commented";
@@ -789,13 +790,14 @@ ${open ? `<div class="detail">${this._detailHtml(i, mine)}</div>` : ""}</div>`;
         return `<div class="box entry${isOpen ? " open" : ""}" data-id="${esc(e.id)}">
 <div class="ehead" data-act="entry" data-key="${esc(i.key)}" data-id="${esc(e.id)}" tabindex="0" role="button" aria-expanded="${isOpen}">${mark}${avatar(e.author, e.author_bot, mine(e.author))}<span class="who">${esc(e.author)}</span><span class="what">${e.kind === "review_comment" ? what : esc(what)}</span>
 ${isNew ? '<span class="badge warn">new</span>' : ""}<span class="pv">${esc(e.preview)}</span><span class="when" data-tip="${esc(when(e.at))}">${esc(ago(e.at))}</span></div>
-<div class="ebody md">${e.body_html || `<p class="dim">No text.</p>`}${e.url ? `<p class="small"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open this on GitHub</a></p>` : ""}</div></div>`;
+<div class="ebody md">${e.body_html || `<p class="dim">No text.</p>`}${link ? `<p class="small"><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open this on GitHub</a></p>` : ""}</div></div>`;
       })
       .join("");
     const n = (d.timeline || []).length;
+    const link = githubLink(i.url);
     return `${desc}${entries || `<div class="ldg">No comments.</div>`}
 <div class="btns dactions">${n ? `<button data-act="expand" data-key="${esc(i.key)}">Expand all ${n}</button><button data-act="collapse" data-key="${esc(i.key)}">Collapse all</button>` : ""}
-<a class="btn" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open on GitHub</a></div>`;
+${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open on GitHub</a>` : ""}</div>`;
   }
 
   _renderRecent() {

@@ -8,8 +8,8 @@
 
 ## Installation
 
-1. Open the repository in HACS with the README's button, press Download, and restart Home Assistant when it asks.
-2. Start the setup with the README's second button, or Settings, Devices & services, Add integration, GitHub Inbox.
+1. Search for GitHub Inbox in the Home Assistant Marketplace and install it. On Home Assistant 2026.10 or earlier, find it in HACS and select Download. Restart Home Assistant when prompted.
+2. Open Settings > Devices & services > Add integration and select GitHub Inbox.
 
 The setup asks for nothing to be typed:
 
@@ -24,7 +24,7 @@ The Advanced section of the first screen holds the app's name, an organization t
 
 ![The setup screen shown when GitHub cannot reach Home Assistant](images/no-route.png)
 
-Without the buttons: HACS, the three-dot menu, Custom repositories, add `https://github.com/heidrickla/ha-github-inbox` as an Integration, download GitHub Inbox and restart. Manual install: copy `custom_components/github_inbox` into your configuration's `custom_components` folder and restart.
+For a manual installation, copy `custom_components/github_inbox` into your configuration's `custom_components` folder and restart.
 
 From the Home Assistant app, the GitHub pages open in the phone's browser at another of Home Assistant's addresses: the Home Assistant Cloud address while the app uses the local one, the local address otherwise. On Android the create and install pages first open an `intent:` address that no app handles, so the browser keeps GitHub's pages and does not pass them to the GitHub app.
 
