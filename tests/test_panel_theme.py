@@ -16,18 +16,18 @@ THEME = FRONTEND / "airgap-theme"
 @pytest.mark.parametrize(
     ("name", "digest"),
     [
-        ("VERSION", "10e2e117b01523891ca271a615ae36e9d5e52348fd7d642f66727602c1b8dcbe"),
+        ("VERSION", "78b591400c56b7b67b8cb3b2b8a8e65e9093897f02ce0878e6b5405c68620fa7"),
         (
             "theme.css",
-            "d42df6a9fc296b34b53c720ca0fabcff5fa08a15aabcd72f21c92e2e032f5467",
+            "a8be8921a6f84ac6b945bd94de09ea5e134e024dafd49a65a99f46b88a0522ed",
         ),
         (
             "theme.js",
-            "546a8e986bd307589e88689639dff87efd591f68b89b162b78e7c1d0d08f7374",
+            "c9b75e8dfccef8e357154768efaa2f48bdbd79cb3414dd1b206e99583e48d5cc",
         ),
     ],
 )
-def test_vendored_airgap_theme_matches_version_1_3_1(name: str, digest: str) -> None:
+def test_vendored_airgap_theme_matches_version_1_4_0(name: str, digest: str) -> None:
     assert sha256((THEME / name).read_bytes()).hexdigest() == digest
 
 
