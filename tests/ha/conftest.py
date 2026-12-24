@@ -197,6 +197,12 @@ class GitHub:
             status=status,
             json={"workflow_runs": rows},
         )
+        # A sync asks for the successful runs of each failing workflow.
+        for i in {r["workflow_id"] for r in rows if r["conclusion"] == "failure"}:
+            same = [r for r in rows if r["workflow_id"] == i]
+            self.workflow_runs(
+                i, [r for r in same if r["conclusion"] == "success"], repo
+            )
 
     def workflow_runs(
         self, workflow_id: int, rows: list[dict[str, Any]], repo: str = REPO

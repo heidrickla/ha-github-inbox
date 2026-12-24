@@ -157,6 +157,8 @@ def workflow_run(
     status: str = "completed",
     conclusion: str | None = "success",
     updated: str = "2026-10-30T10:00:00Z",
+    sha: str | None = None,
+    event: str = "push",
 ) -> dict[str, Any]:
     return {
         "id": run_id,
@@ -165,8 +167,8 @@ def workflow_run(
         "html_url": f"https://github.com/{repo}/actions/runs/{run_id}",
         "status": status,
         "conclusion": conclusion,
-        "head_sha": "abc123",
+        "head_sha": sha or f"commit-on-{branch}",
         "head_branch": branch,
-        "event": "push",
+        "event": event,
         "updated_at": updated,
     }

@@ -9,6 +9,7 @@ import asyncio
 import datetime as dt
 import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -359,10 +360,24 @@ class InstallationClient:
         path = f"{repo_path(repo)}/actions/workflows/{int(workflow_id)}/runs"
         return await self._runs(path, branch, 1)
 
-    async def _runs(self, path: str, branch: str, count: int) -> list[dict[str, Any]]:
-        data, _ = await self._get(
-            path, {"branch": branch, "per_page": str(count)}, ACCEPT_JSON
-        )
+    async def successful_workflow_runs(
+        self, repo: str, workflow_id: int
+    ) -> list[dict[str, Any]]:
+        """One workflow's newest 20 successful runs on any branch or tag."""
+        path = f"{repo_path(repo)}/actions/workflows/{int(workflow_id)}/runs"
+        return await self._runs(path, None, 20, {"status": "success"})
+
+    async def _runs(
+        self,
+        path: str,
+        branch: str | None,
+        count: int,
+        extra: Mapping[str, str] | None = None,
+    ) -> list[dict[str, Any]]:
+        params = {"per_page": str(count), **(extra or {})}
+        if branch is not None:
+            params["branch"] = branch
+        data, _ = await self._get(path, params, ACCEPT_JSON)
         if not isinstance(data, dict) or not isinstance(
             data.get("workflow_runs"), list
         ):

@@ -390,11 +390,35 @@ def ci_workflows(
     return workflows
 
 
+def failed_run(run: Mapping[str, Any]) -> bool:
+    return run["status"] == "completed" and run["conclusion"] in CI_FAILURES
+
+
+def clears_failure(
+    raw: Mapping[str, Any], failed: Mapping[str, Any], commits: Set[str]
+) -> bool:
+    """Whether a run on another ref ends a workflow's failure on the default branch.
+
+    A release workflow tried by hand on the branch and then run by its tag passes under the tag's
+    name, so the branch's own newest run stays the failed one. The commit decides: the tag's run
+    tested one of the default branch's `commits`. A pull request's run tests a merge, not its head.
+    """
+    return (
+        failed_run(failed)
+        and raw.get("status") == "completed"
+        and raw.get("conclusion") == "success"
+        and not str(raw.get("event") or "").startswith("pull_request")
+        and bool(raw.get("head_sha"))
+        and raw["head_sha"] in commits
+        and newer_ci_run(ci_run(raw), failed)
+    )
+
+
 def ci_state(workflows: Mapping[str, Mapping[str, Any]]) -> str:
     if not workflows:
         return "no_ci"
     runs = list(workflows.values())
-    if any(r["status"] == "completed" and r["conclusion"] in CI_FAILURES for r in runs):
+    if any(failed_run(r) for r in runs):
         return "failing"
     if any(r["status"] in ("queued", "in_progress") for r in runs):
         return "running"

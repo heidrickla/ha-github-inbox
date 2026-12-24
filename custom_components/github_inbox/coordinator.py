@@ -320,10 +320,25 @@ class InboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         rows += await self.client.latest_workflow_run(
                             repo, workflow_id, branch
                         )
+                    workflows = model.ci_workflows(rows, branch, counted)
+                    commits = {
+                        str(r.get("head_sha") or "")
+                        for r in rows
+                        if r.get("head_branch") == branch
+                    }
+                    for key, run in workflows.items():
+                        if not model.failed_run(run):
+                            continue
+                        for raw in await self.client.successful_workflow_runs(
+                            repo, run["workflow_id"]
+                        ):
+                            if model.clears_failure(raw, run, commits):
+                                workflows[key] = model.ci_run(raw)
+                                break
                 except (GitHubForbiddenError, GitHubNotFoundError) as err:
                     _LOGGER.warning("GitHub refused Actions runs for %s: %s", repo, err)
                     return branch, None
-            return branch, model.ci_workflows(rows, branch, counted)
+            return branch, workflows
 
         ci_lists = await asyncio.gather(*(ci_listing(n) for n in names))
 
@@ -465,11 +480,7 @@ class InboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         before = entry.get("settled")
         failed = entry.get("failed", [])
-        failures = [
-            run
-            for run in workflows.values()
-            if run["status"] == "completed" and run["conclusion"] in model.CI_FAILURES
-        ]
+        failures = [run for run in workflows.values() if model.failed_run(run)]
         entry["settled"] = after
         entry["failed"] = sorted({run["name"] for run in failures}) if failures else []
         if (
@@ -876,9 +887,7 @@ class InboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             stored.get(repo, {}).get("default_branch") or repo_obj["default_branch"]
         )
         raw = p["workflow_run"]
-        if raw.get("head_branch") != branch or not model.counts_as_ci(
-            p.get("workflow") or {"path": raw.get("path")}
-        ):
+        if not model.counts_as_ci(p.get("workflow") or {"path": raw.get("path")}):
             return
         run = model.ci_run(raw)
         key = str(run["workflow_id"])
@@ -886,6 +895,13 @@ class InboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             repo, {"default_branch": branch, "workflows": {}, "unreadable": False}
         )
         previous = old["workflows"]
+        if raw.get("head_branch") != branch and not (
+            key in previous
+            and model.clears_failure(
+                raw, previous[key], {str(r["head_sha"]) for r in previous.values()}
+            )
+        ):
+            return
         if key in previous and not model.newer_ci_run(run, previous[key]):
             return
         workflows = {**previous, key: run}

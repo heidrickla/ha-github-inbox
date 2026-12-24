@@ -2,6 +2,12 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
+## [Unreleased]
+
+### Fixed
+
+- A failed run on the default branch stops counting once the same workflow passes for one of that branch's commits under a tag or another branch, so a release that failed as a trial and then passed from its tag no longer leaves the repository failing.
+
 ## [0.2.3] - 2026-12-11
 
 ### Changed

@@ -12,7 +12,7 @@
 | The list | Every open item: title, number, repository, author, labels, age, the last word, `+additions −deletions` for pull requests and the comment count. Filter by kind, unseen or waiting; pick a repository; search; sort. |
 | An open item | The description, then the timeline: every comment, review and line comment as one line (author, verb or review state, preview, time) that expands on click. Expand all, Collapse all, Open on GitHub. Opening an item marks it seen. |
 | Recent activity | The newest 25 events across all repositories. |
-| GitHub Actions CI | Failing, running and passing counts, then every installed repository with its latest default-branch run per active workflow; Dependabot update jobs are not counted. |
+| GitHub Actions CI | Failing, running and passing counts, then every installed repository with its latest default-branch run per active workflow; a failure ends when the workflow later passes for a commit of that branch, for example from a release tag; Dependabot update jobs are not counted. |
 
 An item is unseen when someone other than you has written on it since you last opened it. It is waiting on you when the last comment or review is someone else's. You are the logins in the Your GitHub logins option.
 

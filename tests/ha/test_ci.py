@@ -217,6 +217,56 @@ async def test_a_workflow_quieter_than_the_runs_page_is_read_on_its_own(
     assert phone == []
 
 
+RELEASED = {"workflow_id": 20, "name": "Release", "branch": "v0.1.0"}
+
+
+@pytest.mark.parametrize(
+    ("other", "cleared"),
+    [
+        (workflow_run(9, **RELEASED, sha="tagged"), True),
+        # A commit the default branch does not hold says nothing about it.
+        (workflow_run(9, **RELEASED, sha="elsewhere"), False),
+        # An older success came before the failure.
+        (workflow_run(3, **RELEASED, sha="tagged"), False),
+        (workflow_run(9, **RELEASED, sha="tagged", conclusion="failure"), False),
+        (workflow_run(9, **RELEASED, sha="tagged", event="pull_request"), False),
+    ],
+)
+@pytest.mark.parametrize("arrives", ["sync", "webhook"])
+async def test_a_tags_run_of_a_default_branch_commit_ends_its_failure(
+    hass: HomeAssistant,
+    pem: str,
+    github: GitHub,
+    other: dict[str, Any],
+    cleared: bool,
+    arrives: str,
+) -> None:
+    """A release tried by hand on main failed; the tag's run on a later main commit passed."""
+    tried = workflow_run(
+        5, workflow_id=20, name="Release", conclusion="failure", sha="first"
+    )
+    runs = [workflow_run(8, sha="tagged"), tried]
+    inbox = await ci_inbox(
+        hass, pem, github, [*runs, other] if arrives == "sync" else runs
+    )
+    if arrives == "webhook":
+        assert inbox.data["failing_ci"] == 1
+        inbox.async_receive(
+            "workflow_run",
+            "tag",
+            {
+                "repository": {"full_name": REPO, "default_branch": "main"},
+                "workflow_run": other,
+                "sender": user("heidrickla"),
+            },
+        )
+        await hass.async_block_till_done()
+    entry = inbox.store.data["ci"][REPO]
+    assert entry["workflows"]["20"]["id"] == (9 if cleared else 5)
+    assert entry["settled"] == ("passing" if cleared else "failing")
+    assert inbox.data["failing_ci"] == (0 if cleared else 1)
+
+
 @pytest.mark.parametrize("error", [GitHubForbiddenError, GitHubNotFoundError])
 async def test_refused_ci_read_keeps_stored_runs(
     hass: HomeAssistant, pem: str, github: GitHub, error: type[Exception]
@@ -423,6 +473,7 @@ async def test_ci_settled_notifications_across_unsettled_runs(
 ) -> None:
     phone = async_mock_service(hass, "notify", "mobile_app_phone")
     inbox = await ci_inbox(hass, pem, github, [workflow_run(1)])
+    github.workflow_runs(10, [])
 
     async def advance(run: dict[str, Any], guid: str) -> None:
         if path == "webhook":
