@@ -2,7 +2,11 @@
 
 Everything a user of this integration would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version numbers are the ones in `manifest.json`.
 
-## [Unreleased]
+## [0.2.4] - 2026-12-24
+
+### Changed
+
+- Update the panel to Airgap Theme 1.4: passing CI is green instead of teal, and red, amber, blue and gray text have more contrast in light and dark mode.
 
 ### Fixed
 
