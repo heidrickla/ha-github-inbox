@@ -6,10 +6,12 @@ integration loads Assist and its requirements; tests/ha/test_route.py covers the
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
 from collections.abc import Generator, Iterable, Mapping
+from functools import lru_cache
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -55,6 +57,18 @@ SECRET = "webhook-secret-for-tests"
 HOOK_URL = "https://hooks.nabu.casa/test-hook"
 
 
+@pytest.fixture(autouse=True)
+async def enable_event_loop_debug() -> None:
+    """The plugin's loop checks without the call stack every future would record.
+
+    set_debug switches on the checks for callbacks on the wrong thread. get_debug is
+    what each new future and task asks before it walks the stack, a third of a run.
+    """
+    loop = asyncio.get_running_loop()
+    loop.set_debug(True)
+    loop.get_debug = lambda: False  # type: ignore[method-assign]
+
+
 @pytest.fixture(scope="session")
 def pem() -> str:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -63,6 +77,16 @@ def pem() -> str:
         serialization.PrivateFormat.PKCS8,
         serialization.NoEncryption(),
     ).decode()
+
+
+@pytest.fixture(autouse=True, scope="session")
+def load_each_key_once() -> Generator[None]:
+    """Loading an RSA key checks its primes, 27 ms for each of some 200 set-ups."""
+    with patch(
+        "custom_components.github_inbox.api.load_pem_private_key",
+        lru_cache(serialization.load_pem_private_key),
+    ):
+        yield
 
 
 @pytest.fixture(autouse=True)
