@@ -48,9 +48,34 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install "uv==0.11.31"
           .venv/bin/python -m uv pip install -c constraints.txt --python .venv/bin/python "mypy==1.18.2" "ruff==0.15.21" "pytest-homeassistant-custom-component==0.13.357"
-      - run: .venv/bin/ruff check .
-      - run: .venv/bin/ruff format --check .
-      # pyproject already sets -q; a second one here would hide the summary line.
-      - run: .venv/bin/python -m pytest tests --cov=custom_components/github_inbox --cov-report=term-missing --cov-fail-under=95
-      - run: .venv/bin/python -m mypy custom_components/github_inbox
-      - run: .venv/bin/python tools/validate_local.py
+      - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      # Side by side on the runner's four processors. Each check runs to its end and prints its
+      # output, and any that fails fails the step.
+      - name: Lint, tests, types and the validator
+        run: |
+          out="$RUNNER_TEMP/checks"
+          mkdir -p "$out"
+          names=() pids=()
+          check() {
+            local name=$1
+            shift
+            "$@" > "$out/$name.log" 2>&1 &
+            names+=("$name")
+            pids+=($!)
+          }
+          check ruff sh -c 'ruff check . && ruff format --check .'
+          # pyproject already sets -q; a second one here would hide the summary line.
+          check tests python -m pytest tests -n auto --dist worksteal \
+            --cov=custom_components/github_inbox --cov-report=term-missing --cov-fail-under=95
+          check mypy python -m mypy custom_components/github_inbox
+          check validator python tools/validate_local.py
+          failed=
+          for i in "${!pids[@]}"; do
+            if wait "${pids[$i]}"; then state=passed; else state=FAILED; failed=1; fi
+            echo "=== ${names[$i]} $state"
+            cat "$out/${names[$i]}.log"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::a check failed; its output is under FAILED above"
+            exit 1
+          fi
